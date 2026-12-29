@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff2d9">
+  <meta name="description" content="Share a cozy 3D study space with friends. Grab a seat, open your notebook and focus together.">
+  <title>Study Together</title>
+  <link rel="icon" href="/study.ico">
+</head>
+<body>
+  <canvas id="world" aria-label="3D study world. Click to walk, or use WASD or arrow keys. Press E to sit or stand."></canvas>
+  <div id="labels"></div>
+  <main id="hud"></main>
+  <div id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"></section></div>
+  <aside id="chatPanel" hidden></aside>
+  <div id="toast" role="status" hidden></div>
+  <div id="loading"><img src="/paw.svg" alt="" width="70"><h1>Study Together</h1><p>Setting the tables…</p></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

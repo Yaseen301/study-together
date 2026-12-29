@@ -1,0 +1,48 @@
+.campus{display:flex;align-items:center;width:100%;padding:9px 14px;gap:13px;margin:0 0 12px;text-align:left;background:linear-gradient(115deg,#ffe3b5,#ffefc9 65%,#f8d9b3);border:2px solid #b67651;border-radius:19px;box-shadow:0 3px #bc845d44}
+.campus b{font-size:21px}.campus small{display:block;margin-top:2px}.campus svg:last-child{margin-left:auto}
+.seat-hint.hotspot{background:#ffe09b;font-size:14px;z-index:1;padding:5px 10px}
+#panel.guide{width:min(678px,100%)}
+.floorTabs,.planLegend,.guideTitle,.artControls,.guideChoice,.guideFooter,.guideFooter button,.planPlaces button{display:flex;align-items:center;gap:7px}
+.floorTabs button{flex:1 1 20%;background:#f8ebd6;border:1.7px solid #ddbe9d;border-radius:14px;padding:6px 1px;min-width:0}
+.floorTabs b{font-size:20px;display:block}
+.floorTabs button[aria-pressed=true]{border-color:#845438;background:var(--tint);box-shadow:0 2px #a06f5252}
+.floorTabs small{color:var(--ink);display:block;line-height:1.05}
+.guideTitle,.artControls,.guideFooter{justify-content:space-between;margin:16px 0 10px}
+.guideTitle small,.guideChoice span,.guideFooter button{font-size:14px;color:var(--ink)}
+.guideBody{display:grid;grid-template-columns:1fr 184px;gap:14px}
+.floorplan{width:100%;display:block}
+.mapPin{cursor:pointer}
+.mapPin:hover circle{stroke-width:4;stroke:#774e38}
+.planLegend{justify-content:center;font-size:13px;gap:18px;margin-top:8px}
+.planLegend em{margin-right:4px;background:#ec626a;box-shadow:0 0 0 1px #71402955}
+.planLegend span:nth-child(2) em{background:#299379}.planLegend span:nth-child(3) em{background:#fff5cf;box-shadow:0 0 0 1px #b0774b}
+.planPlaces{display:grid;align-content:start;gap:3px}
+.planPlaces button{padding:3px 4px;min-height:30px;text-align:left;font-size:15px;line-height:1.1;border-radius:11px}
+.planPlaces b{min-width:24px;height:24px;text-align:center;line-height:24px;border:1px solid #bd8f64;border-radius:50%;font-size:14px}
+.planPlaces button:hover,.guideFooter button:hover{background:#f7e4c7}
+.guideChoice{margin-top:12px;gap:12px}
+.guideChoice span{font-size:13px}.guideChoice .btn{font-size:15px;padding:8px 13px;flex-shrink:0}
+.guideChoice .btn.full{margin:0}
+.guideChoice [aria-pressed=true]{background:#bee1d2}
+.guideFooter{border-top:2px dashed #dec4a4;padding-top:10px;margin-bottom:0}
+.guideFooter button{padding:3px 5px;border-radius:8px}
+.visitor{text-align:center}.visitor p{text-align:left}
+.spotBar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;justify-content:space-between;margin:10px 0;background:#ffe5db;padding:6px;border:1.5px solid #d49479;border-radius:17px}
+.spotBar span,.spotBar .btn{display:flex;gap:6px;align-items:center;justify-content:center;font-size:15px;padding:5px 8px;line-height:1.1}
+.spotBar .btn{flex:auto;box-shadow:none;border:1px solid #cf907d;background:#fffaf0}
+.spotBar .love{background:#ffcebe}.spotBar #unpin{padding:6px 9px;text-decoration:underline;font-size:14px}
+.spotBar svg{flex-shrink:0}
+#printArt,#studyCard{display:block;width:100%;height:auto;border-radius:11px}
+.artControls{text-align:center}.meet{overflow-wrap:anywhere}
+@media(max-width:580px){
+  .guideBody{display:flex;flex-direction:column;gap:10px}
+  .planPlaces{grid-template-columns:repeat(2,minmax(0,1fr));gap:1px}
+  .planPlaces button{font-size:14px;min-height:32px;gap:5px}
+  .planPlaces b{min-width:21px;height:21px;line-height:20px;font-size:13px}
+  .floorTabs{gap:4px}.floorTabs small{font-size:11px}.floorTabs b{font-size:17px}
+  .guideTitle{margin-top:11px}
+  .guideTitle h3{font-size:18px}.guideTitle small{font-size:12px}
+  .guideChoice .btn{padding-inline:8px}
+  .campus{padding-block:6px}.campus b{font-size:19px}
+}
+@media(max-height:740px){.places button{padding:8px 4px;gap:3px}.campus{padding:4px 8px}}

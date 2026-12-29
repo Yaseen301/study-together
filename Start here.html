@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Start here · Study Together</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;background:#f9ecd5;color:#4e342d;font:16px/1.52 "Segoe UI",system-ui,sans-serif}
+body{max-width:1030px;margin:auto;padding:32px clamp(14px,3vw,32px) 56px}
+main{background:#fffaf0;border:2px solid #815948;border-radius:26px;box-shadow:0 6px #b3846036;overflow:hidden}
+header,aside,section,footer{padding:clamp(19px,3.2vw,40px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-block:16px;background:#fff2da;border-bottom:1px solid #ecd1a5}
+header b{font:bold 24px Georgia}header b span{color:#b15b42}header small{font-weight:bold;color:#785843}
+h1,h2{font-family:Georgia,serif;line-height:1.13;text-wrap:balance}h1{font-size:clamp(33px,4vw,44px);margin:10px 0}h2{font-size:clamp(26px,3vw,30px);margin:8px 0 15px}
+h3,p{margin:8px 0 14px}p:last-child{margin-bottom:0}
+aside,section{display:grid;grid-template-columns:1.08fr 1fr;align-items:center;gap:clamp(15px,3vw,38px)}
+section,footer{border-top:2px dashed #e7caab}section:nth-of-type(2){background:#ffefd7}
+a{color:#21655a;text-decoration-thickness:1px;text-underline-offset:3px}img{display:block;width:100%;border-radius:18px;border:1.5px solid #aa7f61}
+.number{font-weight:bold;color:#6f4538;background:#ffdfa8;padding:4px 12px;border-radius:22px;display:inline-block;margin-bottom:5px;font-size:14px}
+ol{padding-left:1.25em;margin-bottom:0}li{padding-left:4px;margin-bottom:10px}li::marker{font-weight:bold;color:#994938}
+.note{font-size:14px;color:#665041}strong{color:#235f54}kbd{display:inline-block;font:600 15px "Segoe UI",sans-serif;padding:0 5px;background:#e1f0e2;border-radius:6px;color:#275a4f;overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;gap:8px}nav a{display:inline-block;text-decoration:none;font-weight:650;border:1.5px solid #8b604c;padding:7px 13px;border-radius:12px;background:#ffe5a8;color:#573829;box-shadow:0 2px #b98c69}
+nav a:hover{background:#bce1cc}summary{font-weight:650;padding-block:10px;cursor:pointer}
+footer p{max-width:740px}footer{padding-top:22px}
+[data-edition="local"] .online,[data-edition="online"] .local{display:none}
+@media(max-width:760px){body{padding-top:12px}aside,section{grid-template-columns:1fr}aside img{grid-row:1}nav a{flex:auto;text-align:center}}
+@media print{nav{display:none}section,aside{break-inside:avoid}body{padding:0}}
+</style>
+</head>
+<body data-edition="both">
+<main>
+<header><b>Study <span>Together ♥</span></b><small>AUC Library · New Cairo</small></header>
+<aside>
+  <div><h1>One table, two cities.</h1>
+  <p>Open the folder you extracted on Windows. You can leave the files in the <b>app</b> folder alone. If you’re opening a ZIP, right-click it and choose <strong>Extract All</strong> first.</p>
+  <nav><a class="local" href="#local">Play on this PC</a><a class="online" href="#online">Set up one link</a><a href="#together">Sit together</a></nav></div>
+  <img src="docs/auc-together.jpg" alt="Two bears studying on a curved blue sofa in the AUC Library">
+</aside>
+<section class="local" id="local">
+  <div><span class="number">Windows app</span><h2>Explore the library now</h2>
+    <ol><li>Double-click <kbd>Open AUC Library.cmd</kbd>. Windows may hide the .cmd ending.</li>
+    <li>Keep the black Study Together window open while you play. If the browser doesn’t open, try the <a href="http://localhost:3001/?place=auc">local library</a>.</li>
+    <li>Tap the floor to walk. Tap a chair to sit. Choose <strong>Study</strong>, type a subject and start your clock.</li></ol>
+    <p class="note">For a temporary invitation, choose <b>Invite → Create private link → Copy link</b>. Your partner opens it in a browser. This temporary option needs your PC awake. Use the separate Online Setup ZIP for a lasting link.</p>
+  </div>
+  <img src="docs/auc.jpg" alt="The entrance to the blue lounge, with the floor guide at the top left">
+</section>
+<section class="online" id="online">
+  <div><span class="number">One-time online setup</span><h2>Visit even when the other PC is off</h2>
+    <ol><li>Only one of you needs to double-click <kbd>Set up our link.cmd</kbd>. Opening setup does not publish anything.</li>
+    <li>When ready, choose <strong>Sign in to Cloudflare</strong>. Use a free account, allow access, then return to setup.</li>
+    <li>Check the account. Choose <strong>Publish my room</strong> only when you want the site online. If asked, pick an available workers.dev name and retry.</li>
+    <li>Choose <strong>Copy our private link</strong>. Share it privately and both bookmark it. Your partner only needs a browser. You can close setup now.</li></ol>
+    <p class="note">The web page becomes public. Anyone with the complete private link can enter your room. Cloudflare’s free plan has daily limits. This setup never needs a card. Stop if asked to pay.</p>
+  </div>
+  <img src="docs/setup.jpg" alt="The local setup screen showing Sign in to Cloudflare">
+</section>
+<section id="together">
+  <div><span class="number">Your first study date</span><h2>Meet at your favorite spot</h2>
+    <p>Tap the shirt to choose an animal, outfit, name and goal. Tap the building at the top left for the <strong>floor guide</strong>.</p>
+    <p>Choose a floor, then a numbered spot. While on the same floor, switch <strong>Jump there</strong> to <strong>Walk there</strong> for a stroll. Tap <strong>Meet</strong> beside your partner’s name to find them.</p>
+    <p>Sit and open the guide again. Choose <strong>Save our spot</strong> to mark a pair of seats with a heart. Next time, either person can tap <strong>Map → Our spot</strong>.</p>
+    <p>Visit the printer beside the plaza help desk for a study card with your animal on it. The lotus pool on the garden level lets you send a wish to the room.</p>
+  </div>
+  <img src="docs/guide.jpg" alt="Library guide with five tabs, a floor plan and named destinations">
+</section>
+<footer>
+  <h2>Good to know</h2>
+  <details class="online"><summary>How do we get back in?</summary><p>Save the whole link, including everything after #. If a messaging app opens a small browser, paste the link into Chrome, Edge or Safari. Use the same browser on each visit to keep access to your passport. You can choose <strong>Our link</strong> inside the shared room or reopen setup on the original PC to copy it again.</p></details>
+  <details><summary>Will we keep our study history?</summary><p>Use your usual browser and keep its site data. The Windows and online versions have separate histories. Finishing a session saves your time, subject and streak. Friends in the room can see your recent sessions. Chat clears when everyone leaves.</p></details>
+  <details><summary>Can we talk while studying?</summary><p>Choose Focus for messages and reactions. To talk, each person taps the microphone and allows access. The silent floor switches voice off. Do Not Disturb silences interruptions and you can still open the chat. Some networks block direct voice calls.</p></details>
+  <p class="note">Study Together is an independent illustrated world inspired by the AUC Library. The floor plan is designed for the game.</p>
+</footer>
+</main>
+</body>
+</html>

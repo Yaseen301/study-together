@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fdf0d7">
+  <link rel="icon" href="/study.ico">
+  <title>Our private link · Study Together</title>
+  <link rel="stylesheet" href="/setup.css">
+</head>
+<body>
+  <main>
+    <div class="cover">
+      <img src="/library.jpg" alt="Mochi and Coco studying side by side on a blue sofa at the AUC Library">
+      <div class="logo"><img src="/paw.svg" alt="">Study <span>Together</span></div>
+      <div class="caption">AUC Library <span>♥</span> Blue lounge</div>
+    </div>
+    <section>
+      <div class="top"><span id="badge">On this PC</span><button id="quit">Close setup</button></div>
+      <div id="step" role="status" aria-live="polite">
+        <h1>One link for two.</h1><p>Getting your setup ready…</p>
+      </div>
+      <p id="error" role="alert" hidden></p>
+      <a id="workers" target="_blank" rel="noopener noreferrer" hidden>Choose a workers.dev address ↗</a>
+      <div id="options" hidden><label for="account">Cloudflare account</label><select id="account"></select></div>
+      <div id="actions">
+        <button class="primary" id="login" hidden>Sign in to Cloudflare</button>
+        <button class="primary" id="publish" hidden>Publish my room</button>
+        <button class="primary" id="verify" hidden>Check the link again</button>
+        <button class="primary" id="copy" hidden>Copy our private link</button>
+        <a id="open" target="_blank" rel="noopener noreferrer" hidden>Open our room ↗</a>
+        <input id="link" readonly aria-label="Full private link" hidden>
+        <button class="text" id="update" hidden>Update this room</button>
+      </div>
+      <div class="foot" id="foot"></div>
+    </section>
+  </main>
+  <script type="module" src="/setup.js"></script>
+</body>
+</html>
