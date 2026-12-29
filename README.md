@@ -91,7 +91,7 @@ npm start
 
 On Windows PowerShell use `npm.cmd` if needed. Visit [localhost on port 3001](http://localhost:3001/). To enable different-city sharing on a manual install, put [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) on your PATH or set the `CLOUDFLARED_PATH` environment variable to the executable. On Windows x64, the launcher handles this for you. Press Ctrl+C in the terminal to stop the manual server.
 
-**On the same Wi-Fi**, the manual server also supports **Invite → More room options → Copy invite**. You can instead open the Wi-Fi address from the terminal and enter the host’s six-character code under **Join a room**. Some networks prevent devices from communicating. The double-click launcher listens locally and uses the private link for all guests, even on the same Wi-Fi.
+**On the same Wi-Fi**, use the [manual server and room code](docs/HOSTING.md#play-on-the-same-wi-fi-without-cloudflare). For a reusable private link from different cities, use the [Windows launcher with Tailscale Serve](docs/HOSTING.md#host-from-your-pc-without-cloudflare).
 
 **Voice is opt-in.** Each participant turns on the microphone in the upper right and allows access. Use localhost or HTTPS. A plain HTTP Wi-Fi address works for chat and multiplayer, but browsers typically disable microphone access there. Audio travels peer to peer. Restrictive networks may need a TURN relay, which this project does not include.
 
