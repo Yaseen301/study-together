@@ -101,14 +101,28 @@ test('desktop and phone can bookmark one room and meet on the same sofa', {timeo
   await title(b,'#libraryCount','1 here')
   assert.equal(await b.locator('#libraryFriends button').count(),0)
   await press(b,'#close')
+  // The app discards sessions shorter than one second. The preceding UI
+  // actions can all finish inside that window when the browser is warm.
+  await b.waitForFunction(()=>{
+    const elapsed=document.querySelector('#live b')?.textContent
+    return elapsed && elapsed!=='00:00' && elapsed!=='00:01'
+  })
   await press(b,'#study')
   await press(b,'#stop')
   await wait(b,'#walk')
+  await title(b,'.summary','Architecture')
+  assert.notEqual(await b.locator('.summary b').innerText(),'0','the session has time to record')
   await press(b,'#walk')
   await wait(b,'#sit[title="Sit down"]')
+  await press(b,'#passport')
+  await title(b,'.log','Architecture')
+  await press(b,'#close')
+  const passportKey=await b.evaluate(()=>JSON.parse(localStorage.getItem('study.profile')).token)
   await b.reload()
   await wait(b,'#loading[hidden]')
   assert.equal(b.url(),s.url)
+  assert.ok(await b.evaluate(key=>JSON.parse(localStorage.getItem('study.profile')).token===key,passportKey),'the saved passport key survives reload')
+  assert.ok(await b.evaluate(()=>sessionStorage.getItem('study.profile')===null),'reloading should not create a second passport')
   await press(b,'#passport')
   await title(b,'.log','Architecture')
   await press(b,'#close')
