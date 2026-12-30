@@ -130,7 +130,7 @@ test('rooms isolate movement, study state, emotes, messages and voice signaling'
   await a.send('change', { mode: 'dnd', name: 'Lou', look: { hat: 'bow' }, voice: true })
   const player = await update
   assert.equal(player.mode, 'dnd')
-  assert.equal(player.voice, true)
+  assert.equal(player.voice, false)
   assert.deepEqual(player.look, { species: 'pink', hat: 'bow' })
   assert.equal((await a.send('place', chair)).ok, true)
   assert.equal((await b.send('place', chair)).ok, false)
@@ -147,6 +147,9 @@ test('rooms isolate movement, study state, emotes, messages and voice signaling'
   const hug = b.wait('emote')
   await a.send('emote', { kind: 'hug', target: second.id })
   assert.deepEqual(await hug, { kind: 'hug', target: second.id, id: first.id })
+  assert.equal((await b.send('signal',{to:first.id,data:{}})).ok,false)
+  await a.send('change',{mode:'open',voice:true})
+  await b.send('change',{voice:true})
   const voice = a.wait('signal')
   const data = { candidate: 'ice' }
   await b.send('signal', { to: first.id, data })
@@ -335,4 +338,265 @@ test('HTTP serves built assets only, including query-string invitations', async 
   for (const path of ['/.data/study.sqlite', '/..%2f.data%2fstudy.sqlite', '/..%5c.data%5cstudy.sqlite', '/%ff']) {
     assert.equal((await fetch(w.url + path)).status, 404)
   }
+})
+
+test('shared focus caps partner credit, preserves passports, rolls days and grants a single plant plus kit',async t=>{
+  const w=await world(t)
+  w.set('2025-03-09T13:00:00Z')
+  const ta=randomUUID(),tb=randomUUID()
+  const a=await w.client('A',ta),b=await w.client('B',tb)
+  const {code}=await a.enter()
+  await b.enter(code)
+  const initial=await a.send('goal',{minutes:180})
+  const day=initial.goals.day
+  await b.send('goal',{minutes:180})
+  await a.send('place',chair)
+  await b.send('place',{...chair,seat:'cafe-0'})
+  assert.equal((await a.send('goal',{minutes:-1})).ok,false)
+  assert.ok((await a.send('study',study)).ok)
+  assert.ok((await b.send('study',study)).ok)
+  w.advance(7200)
+  await a.send('stop')
+  w.advance(7200)
+  await b.send('stop')
+  const partial=(await a.enter(code)).garden
+  assert.deepEqual(partial.goals.people.map(p=>p.elapsed),[7200,14400])
+  assert.equal(partial.goals.complete,false)
+  assert.equal(partial.items.length,3)
+  w.advance(900)
+  const replacement=await w.client('A',ta)
+  const resumed=await replacement.enter(code)
+  assert.equal(resumed.players.find(p=>p.id===resumed.id).stats.today,7200)
+  await replacement.send('place',chair)
+  await replacement.send('study',{...study,seconds:3600})
+  const gift=b.wait('rewards')
+  w.advance(3700)
+  await Promise.all([replacement.send('stop'),b.send('goal',{minutes:180})])
+  const won=await gift
+  assert.equal(won.length,2)
+  assert.equal(won[0].day,day)
+  assert.equal((await b.send('goal',{minutes:1})).ok,false)
+  assert.equal((await replacement.enter(code)).garden.goals.people[0].elapsed,10800)
+  await w.restart()
+  const c=await w.client('A',ta),d=await w.client('B',tb)
+  const saved=(await c.enter(code)).garden
+  assert.deepEqual(saved.items.slice(3),won)
+  assert.equal(saved.goals.complete,true)
+  assert.equal((await d.enter(code)).garden.items.length,5)
+  w.advance(86400)
+  assert.equal((await c.send('goal',{minutes:1,day})).ok,false)
+  const fresh=(await c.send('goal',{minutes:120})).goals
+  assert.equal(fresh.people[0].elapsed,0)
+  assert.equal(fresh.people.length,1)
+  assert.notEqual(fresh.day,day)
+  assert.equal(fresh.complete,false)
+})
+
+test('two owners deliver, rotate, release, rescue, place, reconnect and see the same plot',async t=>{
+  const w=await world(t),a=await w.client(),b=await w.client()
+  const {code,id}=await a.enter()
+  const second=await b.enter(code)
+  const item='welcome-couch'
+  const action=(client,op,more={})=>client.send('cargo',{id:item,op,...more})
+  const position=(x,z=4)=>({x,z,yaw:0,zone:'plot',seat:null})
+  await a.send('place',position(-1.6))
+  await b.send('place',position(1.6))
+  const delivered=await Promise.all([action(a,'deliver'),action(b,'deliver')])
+  assert.equal(delivered.filter(r=>r.ok).length,1)
+  assert.equal((await action(a,'grab',{side:-1})).item.grabs[-1],id)
+  assert.equal((await action(b,'grab',{side:-1})).ok,false)
+  assert.equal((await action(a,'place')).ok,false)
+  assert.equal((await action(b,'grab',{side:1})).item.grabs[1],second.id)
+  await action(a,'rotate',{delta:1})
+  await a.send('move',position(-1.6,3))
+  await b.send('move',position(1.6,3))
+  await new Promise(r=>setTimeout(r,380))
+  const carried=(await b.enter(code)).garden.items.find(i=>i.id===item)
+  assert.ok(carried.yaw>.1&&carried.y>.3&&carried.z<3.5)
+  assert.deepEqual((await action(a,'release')).item.grabs,{})
+  await action(b,'reset')
+  await action(a,'deliver')
+  await action(a,'assist')
+  await action(a,'grab',{side:-1})
+  await a.send('move',position(-1.6,-1))
+  await new Promise(r=>setTimeout(r,1200))
+  const result=await action(a,'place',{snap:true})
+  assert.ok(result.ok,result.error)
+  assert.equal(result.item.placed,true)
+  assert.equal(result.item.z,-1)
+  assert.equal((await action(b,'place')).ok,false)
+  assert.equal((await action(a,'deliver')).ok,true)
+  await a.send('move',position(-1.6))
+  await action(a,'grab',{side:-1})
+  const left=b.wait('left')
+  a.socket.close()
+  await left
+  assert.equal((await action(b,'assist')).ok,true)
+  await b.send('move',position(1.6))
+  await action(b,'grab',{side:1})
+  await b.send('move',position(1.6,-1))
+  await new Promise(r=>setTimeout(r,1200))
+  const placed=await action(b,'place',{snap:true})
+  assert.ok(placed.ok,placed.error)
+  await w.restart()
+  const c=await w.client(),d=await w.client()
+  for(const client of [c,d]){
+    const items=(await client.enter(code)).garden.items
+    assert.deepEqual(items.filter(i=>i.placed),[placed.item])
+  }
+})
+
+
+test('two sockets build, take the sofa through their new door, furnish the house and reopen it',async t=>{
+  const w=await world(t)
+  w.set('2026-04-05T12:00:00Z')
+  const a=await w.client('A'),b=await w.client('B')
+  const {code}=await a.enter()
+  await b.enter(code)
+  const kit=[]
+  for(let day=0;day<2;day++){
+    if(day)w.advance(86400)
+    for(const [i,c] of [a,b].entries()){
+      assert.ok((await c.send('goal',{minutes:1})).ok)
+      assert.ok((await c.send('place',{...chair,seat:'cafe-'+i})).ok)
+      assert.ok((await c.send('study',{...study,seconds:60})).ok)
+    }
+    const awarded=b.wait('rewards')
+    w.advance(60)
+    await Promise.all([a.send('stop'),b.send('stop')])
+    kit.push((await awarded)[1])
+  }
+  assert.deepEqual(kit.map(i=>i.kind),['slab','gate'])
+  let id
+  const cargo=async(c,op,extra={})=>{
+    const r=await c.send('cargo',{id,op,...extra})
+    assert.ok(r.ok,op+': '+r.error)
+    return r.item
+  }
+  const walk=(x,z,angle=0)=>Promise.all([a,b].map((c,i)=>c.send('move',{
+    x:(2*i-1)*x*Math.cos(angle),z:z-(2*i-1)*x*Math.sin(angle),yaw:0})))
+  const settle=ms=>new Promise(r=>setTimeout(r,ms))
+  for(const [index,piece] of [...kit,{id:'welcome-couch'}].entries()){
+    id=piece.id
+    const radius=index===2?1.625:1.9
+    for(const [i,c] of [a,b].entries()){
+      assert.ok((await c.send('place',{zone:'plot',seat:null,x:(2*i-1)*radius,z:4,yaw:0})).ok)
+    }
+    await cargo(a,'deliver')
+    await cargo(a,'grab',{side:-1})
+    await cargo(b,'grab',{side:1})
+    const stroll=async(from,to,angle=0)=>{
+      const steps=Math.ceil(Math.abs(to-from)/.38)
+      for(let j=1;j<=steps;j++){
+        await walk(radius,from+(to-from)*j/steps,angle)
+        await settle(100)
+      }
+      await settle(580)
+    }
+    if(index===2){
+      // Stop at the arch, back up, then pivot the two endpoints together.
+      await stroll(4,-2.5)
+      const front=(await a.enter(code)).garden.items.find(i=>i.id===id)
+      assert.ok(front.z> -1.95&&front.z< -1.6&&front.balance>.8)
+      await stroll(-2.5,0)
+      for(let step=1;step<=6;step++){
+        await walk(radius,0,step*Math.PI/12)
+        await settle(90)
+      }
+      await settle(450)
+    }
+    await stroll(index===2?0:4,index===1?-2.5:-4,index===2?Math.PI/2:0)
+    const placed=await cargo(b,'place',{snap:true})
+    assert.equal(placed.z,index===1?-2.5:-4)
+    if(index===2)assert.equal(placed.yaw,Math.PI/2)
+  }
+  await w.restart()
+  for(const c of [await w.client(),await w.client()]){
+    const {items}= (await c.enter(code)).garden
+    assert.equal(items.length,7)
+    assert.deepEqual(items.filter(i=>i.placed).map(i=>i.kind).sort(),['couch','gate','slab'])
+  }
+})
+
+test('weekly plans are owner-edited, shared only in the room and restored by passport',async t=>{
+  const w=await world(t),key=randomUUID()
+  const a=await w.client('Maple',key),b=await w.client('Coco'),outside=await w.client()
+  const {id,code}=await a.enter()
+  const partner=await b.enter(code)
+  await outside.enter()
+  const leaked=[]
+  outside.socket.on('planChanged',value=>leaked.push(value))
+  const week='2026-12-28',query={id,week}
+  assert.deepEqual((await b.send('plan',query)).plan,{revision:0,tasks:[]})
+  const change=b.wait('planChanged')
+  const weekly=await a.send('plan',{...query,revision:0,op:'add',day:'',text:'Finish the mock exam'})
+  assert.ok(weekly.ok,weekly.error)
+  assert.deepEqual(await change,{id,week,revision:1})
+  const task=weekly.plan.tasks[0].id
+  const check={...query,revision:1,op:'check',task,done:true}
+  assert.equal((await b.send('plan',check)).ok,false)
+  assert.equal((await outside.send('plan',query)).ok,false)
+  assert.equal((await outside.send('plan',check)).ok,false)
+  assert.ok((await a.send('plan',check)).ok)
+  assert.equal((await a.send('plan',{...check,done:false})).ok,false)
+  const daily=await a.send('plan',{...query,revision:2,op:'add',day:'2027-01-01',text:'Practice mechanics'})
+  assert.ok(daily.ok,daily.error)
+  const second=daily.plan.tasks[1].id
+  const edit=await a.send('plan',{...query,revision:3,op:'edit',task:second,text:'Review mechanics'})
+  assert.deepEqual(edit.plan.tasks,[
+    {id:task,day:'',text:'Finish the mock exam',done:true},
+    {id:second,day:'2027-01-01',text:'Review mechanics',done:false}
+  ])
+  assert.deepEqual((await b.send('plan',query)).plan,edit.plan)
+  assert.deepEqual((await b.send('plan',{id:partner.id,week})).plan.tasks,[])
+  assert.deepEqual(leaked,[])
+  await w.restart()
+  const returning=await w.client('Maple',key)
+  const me=await returning.enter(code)
+  const restored={id:me.id,week}
+  assert.deepEqual((await returning.send('plan',restored)).plan,edit.plan)
+  const result=await returning.send('plan',{...restored,op:'remove',revision:4,task})
+  assert.deepEqual(result.plan.tasks,[edit.plan.tasks[1]])
+})
+
+test('past and future task weeks stay distinct and reject invalid calendar dates',async t=>{
+  const w=await world(t),a=await w.client()
+  const {id}=await a.enter()
+  const old='2024-02-26',future='2028-02-28'
+  for(const [week,day] of [[old,'2024-02-29'],[future,'2028-03-05']]){
+    const saved=await a.send('plan',{id,week,revision:0,op:'add',day,text:day})
+    assert.ok(saved.ok,saved.error)
+  }
+  assert.equal((await a.send('plan',{id,week:'2028-02-29'})).ok,false)
+  for(const [week,day] of [[old,'2024-02-30'],[future,'2028-03-06'],[old,'2024-02-25']]){
+    assert.equal((await a.send('plan',{id,week,revision:1,op:'add',day,text:'Wrong date'})).ok,false)
+  }
+  for(const [week,day] of [[future,'2028-03-05'],[old,'2024-02-29']]){
+    const {plan}=await a.send('plan',{id,week})
+    assert.equal(plan.revision,1)
+    assert.deepEqual(plan.tasks.map(t=>t.day),[day])
+  }
+})
+
+test('typing relays only activity, and new romantic and playful emotes stay in the room',async t=>{
+  const w=await world(t),a=await w.client(),b=await w.client(),c=await w.client()
+  const {id,code}=await a.enter()
+  const {id:target}=await b.enter(code)
+  await c.enter()
+  const leaked=[]
+  c.socket.onAny(event=>{if(['typing','emote'].includes(event)) leaked.push(event)})
+  a.socket.on('typing',()=>leaked.push('self'))
+  for(const active of [true,false]){
+    const peer=b.wait('typing')
+    assert.ok((await a.send('typing',{id:target,active,text:'Unsent draft'})).ok)
+    assert.deepEqual(await peer,{id,active})
+  }
+  assert.equal((await a.send('typing',{active:'yes'})).ok,false)
+  for(const kind of ['kiss','snuggle','blush','highfive','spin','giggle']){
+    const peer=b.wait('emote')
+    assert.ok((await a.send('emote',{kind,target})).ok)
+    assert.deepEqual(await peer,{id,kind,target})
+  }
+  assert.deepEqual((await b.enter(code)).messages,[])
+  assert.deepEqual(leaked,[])
 })

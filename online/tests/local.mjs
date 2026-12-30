@@ -9,7 +9,7 @@ const config=JSON.parse(readFileSync(resolve(root,'online/wrangler.jsonc'),'utf8
 export const password=()=>randomBytes(32).toString('base64url')
 export const token=()=>randomBytes(24).toString('hex')
 export async function simulation(key=password(),persist=false,midnightAt=null){
-  const files=['online/worker.js','engine.js','library.js']
+  const files=['online/worker.js','engine.js','library.js','delivery.js','together.js','harvest.js','learning.js']
   const manifest={
     mainModule:files[0],modulesRoot:root,
     modules:Object.fromEntries(files.map(f=>[f,{type:'esm',contents:readFileSync(resolve(root,f),'utf8')}]))

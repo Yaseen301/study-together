@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $docs = Join-Path $Stage 'docs'
 New-Item -ItemType Directory -Path $docs | Out-Null
-foreach ($image in @('auc-together.jpg','auc.jpg','setup.jpg','guide.jpg')) {
+foreach ($image in @('auc-together.jpg','auc.jpg','setup.jpg','guide.jpg','carry.png','learning.png')) {
     Copy-Item -LiteralPath (Join-Path $root ('docs\' + $image)) -Destination $docs
 }
 $html = Get-Content -LiteralPath (Join-Path $root 'Start here.html') -Encoding UTF8 -Raw

@@ -27,7 +27,7 @@ The app waits for registration, then checks a random, single-purpose endpoint on
 
 **End sharing** invalidates all keys, disconnects the guests and shuts down the tunnel. Closing the host tab gives it 90 seconds to reconnect. Switching rooms also ends sharing. The link itself is a credential. Avoid logging links and keep them private. Guests do not prove their identity beyond knowing the link. Only reissue a saved guest passport to the intended recipient.
 
-Run one server process per database. For a remote deployment, use persistent storage and an HTTPS origin with WebSocket upgrades enabled. Static hosting alone cannot run rooms. Socket.IO exchanges voice connection details. When two members opt into voice, their browsers use WebRTC and Google's public STUN service for connection discovery. This can reveal network addresses to peers and the service. Some networks block direct connections. The app does not include a TURN relay.
+Run one server process per database. For a remote deployment, use persistent storage and an HTTPS origin with WebSocket upgrades enabled. Static hosting alone cannot run rooms. Socket.IO exchanges voice connection details. When two members opt into voice, their browsers use WebRTC and Google and Cloudflare public STUN services for connection discovery. This can reveal network addresses to peers and the service. Some networks block direct connections. Each participant can supply [temporary TURN credentials](docs/VOICE.md) in the voice panel. No relay service is bundled.
 
 ## One reusable hosted invitation
 
@@ -68,6 +68,14 @@ After both ZIPs have been built, run `node scripts/check-packages.mjs` to test c
 - The optional library bookmark stores the first seat ID of one pair for each room. It remains when everyone leaves. It does not reserve a seat.
 - Standing, changing seats, switching rooms or disconnecting ends the current session. Timed sessions finish automatically. The server checks every second and caps the recorded time at the exact deadline, even on disconnect. The server saves progress every 30 seconds in case of an unexpected shutdown. Sessions under one second are ignored. Dates use the time zone supplied on entry. The week starts Monday. A streak stays active through the day after the last study day.
 
+## Checklist, daily focus and deliveries
+
+Both servers add the SQLite table `extras` on first start. No existing passports, seats or session records need conversion. Keep one writer per database. Back up the database before upgrades. The `learning:` records are keyed by server-side passport identity. Each list has a revision for stale edit detection. Today's two goals, award date and item ledger share a `plot:` record keyed by room. The public view omits identity keys.
+
+`together.js` clips saved intervals to the first participant’s local calendar day, excludes the database row for any current clock, then adds that live interval once, capped by its deadline. The two targets are evaluated independently. The Node clock or Worker alarm rechecks at the next threshold and at local midnight. The item list and achievement date are saved with one SQLite write before the reveal. A later visit can recover the reward from the collection.
+
+`delivery.js` uses a fixed-step rigid body with horizontal motion, vertical gravity, yaw, roll and damped grip constraints. The authoritative room resolves grabs and collisions, and sends changed poses at up to 20 Hz during a delivery. The client interpolates the item and previews the same oriented-box placement rules from `harvest.js`. A release, 90-second idle timeout or disconnect drops the item. The server saves actions, checkpoints motion and clears stale grips on restoration. It keeps one active delivery per room.
+
 ## Socket.IO protocol
 
 Clients send an object and an optional acknowledgement callback. Success returns `{ok: true, ...}` and failures return `{ok: false, error}`. All timestamps are Unix milliseconds. Positions use world units and yaw is in radians.
@@ -77,17 +85,24 @@ Clients send an object and an optional acknowledgement callback. Success returns
 | `city` | `{action, slot?}` | Local host only. Use `start`, `status` or `stop`. An optional saved slot restores a guest passport. Returns `city` with state, saved partners and active links. The server also emits `cityState` to the host. |
 | `enter` | `{code, token, name, look, tz, goal?, pose?, joined?}` | Omit the code or use an empty string to create a room. The response includes `code, id, now, players, messages`. Use a random browser token of 16–128 characters and an IANA time zone. Reusing a live token replaces its old connection. |
 | `move` | `{x, z, yaw}` | Walk while standing. Server limits are ±12 in town and ±21.34 on x and ±14.38 on z within the library. Send at most 40 times per second. |
-| `change` | Any subset of `{name, look, mode, voice, goal, pose, joined}` | Names have 1–24 characters. Modes are `open`, `focus` and `dnd`. Goals allow up to 80 characters. Pose IDs allow up to 24 letters, digits, underscores or hyphens. The client supplies the join date in Unix milliseconds. |
-| `place` | `{zone, x, z, yaw, seat}` | Choose `cafe`, `garden`, `room`, `plaza`, `classroom`, `street` or a library floor in `aucG, auc, auc1, auc2, auc3`. Use a seat like `auc-4` or `null` to stand. Library seat positions must match the floor plan. Entering `auc2` turns off voice. |
+| `change` | Any subset of `{name, look, mode, voice, muted, goal, pose, joined}` | Names have 1–24 characters. Modes are `open`, `focus` and `dnd`. Goals allow up to 80 characters. Pose IDs allow up to 24 letters, digits, underscores or hyphens. The client supplies the join date in Unix milliseconds. |
+| `place` | `{zone, x, z, yaw, seat}` | Choose `cafe`, `garden`, `plot`, `room`, `plaza`, `classroom`, `street` or a library floor in `aucG, auc, auc1, auc2, auc3`. Use a seat like `auc-4` or `null` to stand. Library seat positions must match the floor plan. Entering `auc2` turns off voice. |
 | `spot` | `{seat, from}` | Save the current library seat pair for this room or clear it with `seat: null`. Supply the previous bookmark ID or `null` as `from` to avoid overwriting a concurrent change. The room emits `spot {spot}` and also returns it on entry. |
 | `study` | `{subject, tool, seconds?}` | Start while seated. Use a subject of 1–80 characters and `laptop` or `notebook`. A positive integer from 1 through 14,400 starts a timer. Omit `seconds` or set it to zero for a stopwatch. |
 | `stop` | `{}` | Finish studying and remain seated. |
 | `chat` | `{text}` | Send 1–500 characters. |
-| `emote` | `{kind, target?}` | Send `wave`, `heart`, `hug`, `cheer`, `dance` or `sleep` with an optional room member ID. |
-| `signal` | `{to, data}` | Relay a signaling object to one other member of the same room. |
+| `typing` | `{active}` | Relays only the sender’s ID and a boolean. Clients expire stale indicators after 2.8 seconds. |
+| `plan` | `{id, week, op?, revision?, day?, task?, done?, text?}` | Read a current member’s list for a Monday in YYYY-MM-DD format. Only the owner can send revision-checked writes. Use `add` with text and a day (empty for all week), `edit` with task ID and text, `check` with task ID and done, or `remove` with task ID. Each week has up to 80 tasks of 140 characters each. |
+| `emote` | `{kind, target?}` | Send `wave`, `heart`, `hug`, `cheer`, `dance`, `sleep`, `kiss`, `snuggle`, `blush`, `highfive`, `spin` or `giggle` with an optional room member ID. |
+| `signal` | `{to, data}` | Relay within a room only when both players opted into voice and neither is in DND or on the silent floor. |
+| `learning` | `{revision, action, ...}` | Update the sender’s own list. Actions include check, edit, remove, merge and replaceHistorical. |
+| `goal` | `{minutes, day?}` | Set today's target in whole minutes, 1–1440. The server sends `goals` snapshots with time anchors and a `rewards` event for new gifts. |
+| `cargo` | `{id, op, side?, delta?, snap?}` | Deliver, grab, assist, lift, rotate, release, place or reset. The `cargo` event carries the updated item. Entry includes `garden` with all items and goals. |
 
 The server broadcasts `player` with a full member record on entry and on every change, placement, study start or stop. The latter four acknowledgements also include `player`. Study statistics count finished sessions. Add the elapsed time since `study.startedAt` to display a live timer, clipping daily and weekly totals to `todayStart` and `weekStart`.
 
 `stats.total` sums lifetime study seconds. Each session earns one star per minute, rounding partial minutes up after discarding fractional seconds. For example, 61 seconds earns two stars. `stats.stars` reports all stars earned across rooms.
+
+Both servers store each list in `extras` under `plan:<passport>:<week>`. Local lists follow the passport between rooms. While the owner is present, anyone in their room can read past, current and future weeks. The `planChanged {id,week,revision}` event prompts viewers of that week to fetch it again. Typing is ephemeral and carries no draft text.
 
 Other server events are `left {id}`, `move {id,x,z,yaw}` for peers, `chat {id,name,text,at}`, `emote {id,kind,target?}` and `signal {from,data}`. Only the intended recipient receives a signal.

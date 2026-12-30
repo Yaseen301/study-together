@@ -26,7 +26,7 @@ try {
     New-Item -ItemType Directory -Path $runtime | Out-Null
     & (Join-Path $PSScriptRoot 'add-guide.ps1') -Stage $stage -Edition 'local'
     Copy-Item -LiteralPath 'Start Study Together.cmd','Open AUC Library.cmd' -Destination $stage
-    Copy-Item -LiteralPath 'launcher.mjs','server.mjs','distance.mjs','tunnel.mjs','library.js','engine.js','package-lock.json' -Destination $app
+    Copy-Item -LiteralPath 'launcher.mjs','server.mjs','distance.mjs','tunnel.mjs','library.js','engine.js','delivery.js','together.js','harvest.js','learning.js','package-lock.json' -Destination $app
     Copy-Item -LiteralPath 'dist' -Destination $app -Recurse
     Copy-Item -LiteralPath $node,'.runtime\cloudflared.exe','.runtime\cloudflared-license.txt','.runtime\node-license.txt' -Destination $runtime
 
@@ -63,7 +63,7 @@ try {
             if ($files -notcontains $required) { throw "Missing file: $required" }
         }
         if ($files -match '(^|/)(\.data|\.env[^/]*|[^/]*\.sqlite[^/]*)(/|$)' -or
-            $files -notmatch '^(Start Study Together\.cmd$|Open AUC Library\.cmd$|Start here\.html$|docs/[a-z-]+\.jpg$|app/)') {
+            $files -notmatch '^(Start Study Together\.cmd$|Open AUC Library\.cmd$|Start here\.html$|docs/[a-z-]+\.(jpg|png)$|app/)') {
             throw 'Unexpected or private files detected. The release was not published.'
         }
     } finally { $zip.Dispose() }

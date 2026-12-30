@@ -49,7 +49,7 @@ async function check(edition,name){
   const app=join(folder,'app'),runtime=join(app,'.runtime','node.exe')
   const commands=edition==='local'?['Open AUC Library.cmd','Start Study Together.cmd']:['Set up our link.cmd']
   for(const file of commands)assert.ok(existsSync(join(folder,file)),file)
-  for(const file of ['library.js','engine.js',...(edition==='local'?['launcher.mjs','server.mjs','dist/index.html']:['dist-online/index.html','online/setup.mjs','online/worker.js','online/wrangler.jsonc'])]){
+  for(const file of ['library.js','engine.js','delivery.js','together.js','harvest.js','learning.js',...(edition==='local'?['launcher.mjs','server.mjs','dist/index.html']:['dist-online/index.html','online/setup.mjs','online/worker.js','online/wrangler.jsonc'])]){
     assert.deepEqual(await readFile(join(app,file)),await readFile(join(root,file)),file)
   }
   if(edition==='online'){

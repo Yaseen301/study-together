@@ -23,6 +23,7 @@ const accountId=id=>typeof id==='string'&&/^[0-9a-f]{32}$/i.test(id)
 
 function checkFiles(){
   for(const name of [script,join(assets,'index.html'),join(here,'worker.js'),join(root,'engine.js'),join(root,'library.js'),
+    ...['delivery.js','together.js','harvest.js','learning.js'].map(file=>join(root,file)),
     ...['setup.js','setup.css','setup.html','setup-cover.jpg'].map(file=>join(here,file))]){
     if(!existsSync(name))throw Error('A setup file is missing. Extract the entire online setup ZIP and try again.')
   }

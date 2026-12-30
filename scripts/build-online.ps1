@@ -24,7 +24,7 @@ try {
     & (Join-Path $PSScriptRoot 'add-guide.ps1') -Stage $stage -Edition 'online'
     Copy-Item -LiteralPath 'Set up our link.cmd' -Destination $stage
     Copy-Item -LiteralPath $node,'.runtime\node-license.txt' -Destination $runtime
-    Copy-Item -LiteralPath 'dist-online','library.js','engine.js' -Destination $app -Recurse
+    Copy-Item -LiteralPath 'dist-online','library.js','engine.js','delivery.js','together.js','harvest.js','learning.js' -Destination $app -Recurse
     $files = @('package.json','package-lock.json','worker.js','wrangler.jsonc','setup.mjs','setup.html','setup.js','setup.css','setup-cover.jpg')
     foreach ($name in $files) {
         Copy-Item -LiteralPath (Join-Path (Join-Path $root 'online') $name) -Destination $online

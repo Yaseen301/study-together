@@ -9,7 +9,7 @@ export const floors = {
 }
 export const floorIds = Object.keys(floors)
 export const inLibrary = key => Object.hasOwn(floors,key)
-export const ordinaryZones = ['cafe','garden','room','plaza','classroom','street']
+export const ordinaryZones = ['cafe','garden','room','plaza','classroom','street','plot']
 export const allZones = ordinaryZones.concat(floorIds)
 export const limits = { x:21.34, z:14.38 }
 const cache = new Map()
@@ -276,6 +276,11 @@ export function librarySpot(seat){
 
 export function validLocation(zone,{x,z,yaw},seat=null) {
   if(![x,z,yaw].every(Number.isFinite)||!allZones.includes(zone))return false
+  if(zone==='plot'){
+    if(seat==null)return Math.abs(x)<=11&&Math.abs(z)<=9
+    const n=['plot-0','plot-1'].indexOf(seat)
+    return n>=0&&Math.hypot(x-[-7.8,-6.2][n],z+6,yaw)<.05
+  }
   if(!inLibrary(zone))return Math.max(Math.abs(x),Math.abs(z))<=12
   if(Math.abs(x)>limits.x||Math.abs(z)>limits.z)return false
   if(seat==null)return true

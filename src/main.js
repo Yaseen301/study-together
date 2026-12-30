@@ -6,6 +6,11 @@ import './style.css'
 import { io } from 'socket.io-client'
 import { onlineSocket, sharedKey, sharedUrl, invitationScreen } from './online.js'
 import { makeWorld, portrait } from './world'
+import { makePlot } from './plot.js'
+import { makeDaily } from './daily.js'
+import { makePlanner } from './planner.js'
+import { makeLearning } from './learning.js'
+import './voice.css'
 import { makeVoice } from './voice'
 import { catalog } from './avatars'
 import { icon as i, art } from './icons'
@@ -18,6 +23,7 @@ const all=q=>[...document.querySelectorAll(q)]
 const safe=text=>String(text??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
 const zones={cafe:['Honey Café','Coffee'],garden:['Bloom Garden','Trees'],plaza:['Clover Plaza','Building2'],classroom:['Classroom','GraduationCap'],room:['My Room','House'],street:['Biscuit Street','Coffee']}
 const places=Object.entries(zones)
+zones.plot=['Our Garden','Leaf']
 for(const id of floorIds)zones[id]=['AUC · '+floors[id].short,'BookOpen']
 const modes={open:'Available',focus:'Focus',dnd:'Do Not Disturb'}
 const pad=n=>String(Math.floor(n)).padStart(2,'0')
@@ -31,20 +37,10 @@ const defaultLook={species:'polar',hat:'berry',outfit:'rose',glasses:'none',scar
 const buddyLook={species:'brown',hat:'sprout',outfit:'overalls',glasses:'round',scarf:'none'}
 const defaults={token:fresh(),look:defaultLook,name:'Mochi',goal:'',pose:'',joined:Date.now()}
 const prefs={...defaults,...JSON.parse(localStorage.getItem('study.profile')||'{}')}
-let secondary=false
 let lan=[],firstVisit=!localStorage.getItem('study.profile')
-function save(){(secondary?sessionStorage:localStorage).setItem('study.profile',JSON.stringify(prefs))}
-function reserveIdentity(){
-  if(!navigator.locks)return Promise.resolve()
-  return new Promise(resolve=>navigator.locks.request('st-'+prefs.token,{ifAvailable:true},lock=>{
-    if(!lock){
-      secondary=true
-      Object.assign(prefs,{...defaults,token:fresh(),name:'Coco',look:buddyLook},JSON.parse(sessionStorage.getItem('study.profile')||'{}'))
-    }
-    resolve()
-    if(lock)return new Promise(()=>{})
-  }))
-}
+// Duplicate tabs keep one passport. The server finalizes an existing clock
+// before a replacement socket can start a new one.
+function save(){localStorage.setItem('study.profile',JSON.stringify(prefs))}
 const online=import.meta.env.MODE==='online'
 const invite=!online&&new URLSearchParams(location.hash.slice(1)).get('invite')
 let landing=!online&&!invite&&new URLSearchParams(location.search).get('place')
@@ -77,9 +73,35 @@ function request(event,body={}){
   })
 }
 const change=async body=>!!(await request('change',body))
-const voice=makeVoice(socket,{change,notify})
+const voice=makeVoice(socket,{change,notify,show})
+const planner=makePlanner({$,safe,show,request,self,profile,i})
+socket.on('planChanged',planner.changed)
+const learning=makeLearning({$,safe,show,notify,request,roster,self,profile,studyMenu})
+const plot=makePlot({$,all,safe,button,i,show,close,notify,request,self,roster,walkTo:dest=>world.walkTo(dest),travel,busy:()=>!!dialog})
+const daily=makeDaily({$,safe,show,button,i,request,self,roster,now,close,collection:()=>plot.collection()})
+let goods=[]
+function drawPlot(){
+  world.garden(goods)
+  plot.sync(goods)
+}
+socket.on('goals',value=>{if(!connecting&&self())daily.sync(value)})
+socket.on('cargo',item=>{
+  if(connecting||!self())return
+  const n=goods.findIndex(i=>i.id===item.id)
+  if(n>=0)goods[n]=item
+  else goods.push(item)
+  drawPlot()
+})
+socket.on('rewards',items=>{
+  if(connecting||!self())return
+  goods.push(...items.filter(item=>!goods.some(g=>g.id===item.id)))
+  drawPlot()
+  plot.reveal(items)
+})
 function show(type,title,content,variant=''){
   world?.clearWalk()
+  if(!dialog)$('#toast').hidden=true
+  stopTyping()
   dialog=type;$('#chatPanel').hidden=true
   const overlay=$('#overlay'),panel=$('#panel')
   overlay.hidden=false
@@ -90,6 +112,7 @@ function show(type,title,content,variant=''){
   $('#close').focus({preventScroll:true})
 }
 function close(){
+  stopTyping()
   $('#overlay').hidden=true;dialog='';$('#panel').innerHTML=''
   $('#chatPanel').hidden=true
   if(!self()&&socket.connected&&!connecting&&!invite)rooms()
@@ -125,8 +148,9 @@ function hud(){
       <button id="study">${art('alarm',61)}<b>Study</b></button>
     </div>
     <div id="camera" class="chip">${roundedButton('out','Zoom out',i('Minus',17))}${roundedButton('center','Reset camera',i('Maximize',16))}${roundedButton('in','Zoom in',i('Plus',17))}</div>
+    <button id="duo" hidden title="Shared focus goal and rewards"></button>
     <button id="live" hidden></button>`
-  const handlers={passport:()=>profile(mine),location:()=>inLibrary(self().zone)?library.guide():map(),group:friends,invite:rooms,voice:voice.toggle,chat:chat,map,wardrobe,emotes,studio,
+  const handlers={passport:()=>profile(mine),location:()=>inLibrary(self().zone)?library.guide():map(),group:friends,invite:rooms,duo:daily.menu,voice:voice.open,chat:chat,map,wardrobe,emotes,studio,
     sit:()=>self().seat?stand():sit(),study:studyMenu,live:studyMenu,center:world.resetCamera,in:()=>world.zoomBy(.21),out:()=>world.zoomBy(-.21),
     today:()=>profile(mine),streak:()=>profile(mine,true),stars:()=>profile(mine,true),prefs:preferences}
   for(const [k,fn] of Object.entries(handlers))$('#'+k).onclick=()=>{if(self())fn()}
@@ -134,7 +158,7 @@ function hud(){
 function label(p){
   const work=p.study?`<small>Working · Studied for ${timer(elapsed(p))}</small>`:''
   const status=p.mode==='dnd'?' · Do Not Disturb':p.mode==='focus'&&!p.study?' · Focus':''
-  return `<button class="bubble ${p.id===mine?'own':''}" title="${safe(p.name)}${p.seat?' · '+seatName(p):''}"><span>${p.id!==mine?'<em></em>':''}${safe(p.name.slice(0,16))}${p.voice?i('Mic',13):''}${status}</span>${work}</button>`
+  return `<button class="bubble ${p.id===mine?'own':''}" title="${safe(p.name)}${p.seat?' · '+seatName(p):''}"><span>${p.id!==mine?'<em></em>':''}${safe(p.name.slice(0,16))}${p.voice?i(p.muted?'MicOff':'Mic',13):''}${status}</span>${work}</button>`
 }
 function sync(){
   const p=self()
@@ -142,6 +166,8 @@ function sync(){
   const players=roster()
   voice.sync(players,mine)
   world.sync(hasBuddy()?[...players,buddy]:players,mine)
+  drawPlot()
+  learning.sync()
   $('#name').textContent=p.name
   $('#status').innerHTML=`<em class="${p.mode}"></em>${modes[p.mode]}`
   $('#avatar').src=portrait(p.look,true,.06,p.pose)
@@ -150,9 +176,9 @@ function sync(){
   $('#zone').textContent=zones[p.zone][0]
   $('#location').title=auc?'AUC Library guide · Floor '+floors[p.zone].level:'Map'
   $('#count').textContent=players.filter(m=>m.zone===p.zone).length+' here'+(auc?' · Floor guide':'')
-  $('#voice').innerHTML=i(p.voice?'Mic':'MicOff',21)
+  $('#voice').innerHTML=i(p.voice&&!p.muted?'Mic':'MicOff',21)
   $('#voice').classList.toggle('on',p.voice)
-  $('#voice').title=p.zone==='auc2'?'Silent floor · Voice off':p.voice?'Leave voice chat':'Join voice chat'
+  $('#voice').title=p.zone==='auc2'?'Silent floor · Voice off':p.voice?'Voice settings':'Join voice chat'
   $('#voice').ariaLabel=$('#voice').title
   $('#sit').innerHTML=p.seat?i('ArrowUpFromLine',25):art('seat',33)
   $('#sit').title=p.seat?'Stand up':'Sit down'
@@ -167,6 +193,7 @@ function updateClock(){
   const p=self()
   if(!p)return
   if(dialog==='library')library.refreshPeople()
+  daily.draw()
   world.refresh()
   $('#total').textContent=duration(p.stats.today+elapsed(p,p.stats.todayStart))
   const live=$('#live'),n=elapsed(p)
@@ -208,7 +235,7 @@ async function enter(requested=''){
     if(!self()){$('#loading').hidden=true;rooms()}
     return
   }
-  voice.stop()
+  voice.enter(result.code)
   mine=result.id;code=result.code;messages=result.messages;offset=result.now-Date.now()
   lan=result.lan||[]
   city=result.city
@@ -217,6 +244,9 @@ async function enter(requested=''){
   if(!ready)buddy.study.startedAt=now()
   history.replaceState({},'',online?sharedUrl():location.pathname+'?room='+encodeURIComponent(code)+(invite?location.hash:''))
   members.clear();result.players.forEach(p=>members.set(p.id,p))
+  if(!invite&&!online)localStorage.setItem('study.lastRoom',code)
+  goods=result.garden?.items??[]
+  daily.sync(result.garden?.goals)
   if(invite||online){
     const {name,look,joined,goal,pose}=self()
     Object.assign(prefs,{name,look,joined,goal,pose})
@@ -242,9 +272,11 @@ async function enter(requested=''){
   }else if(ready)notify((online?'Our room':'Room '+code)+' · '+members.size+' here')
   $('#loading').hidden=ready
 }
-socket.on('connect',()=>enter(code||new URLSearchParams(location.search).get('room')||''))
+socket.on('connect',()=>enter(code||new URLSearchParams(location.search).get('room')||
+  (!online&&!invite&&localStorage.getItem('study.lastRoom'))||''))
 socket.on('disconnect',reason=>{
-  voice.stop()
+  stopTyping()
+  voice.disconnect(reason)
   if(reason==='io server disconnect'){
     $('#loading').hidden=false
     $('#loading p').textContent=invite?'Your partner ended sharing. Ask for a new link to study together again.':'This profile is open elsewhere. Reload to play here.'
@@ -277,7 +309,7 @@ socket.on('player',p=>{
   if(connecting||!mine)return
   const prev=members.get(p.id)
   members.set(p.id,p)
-  if(!prev&&!quiet())notify(p.name+' joined the room')
+  if(!prev&&!quiet()&&!dialog)notify(p.name+' joined the room')
   sync()
   if(dialog==='profile'&&activeProfile===p.id)profile(p.id,!!$('#panel .chart'))
   if(p.id===mine&&prev?.study&&!p.study)finished(prev.study,p.stats.total-prev.stats.total)
@@ -285,7 +317,7 @@ socket.on('player',p=>{
 socket.on('left',({id})=>{
   const p=members.get(id)
   members.delete(id);sync()
-  if(dialog==='profile'&&id===activeProfile)close()
+  if((dialog==='profile'||dialog==='planner')&&id===activeProfile)close()
   if(p&&!quiet())notify(p.name+' left the room')
 })
 socket.on('move',data=>{
@@ -297,6 +329,9 @@ socket.on('spot',data=>{
   if(connecting||!self())return
   spot=librarySpot(data.spot)
   library.spotControls()
+})
+socket.on('typing',({id,active})=>{
+  if(!quiet()||!active)world.typing(id,active)
 })
 socket.on('chat',m=>{
   messages.push(m);messages=messages.slice(-50)
@@ -436,6 +471,8 @@ function map(){
   show('map','Where shall we go?',`<button class="campus" data-place="auc">
     ${art('auc',57)}<span><b>AUC Library</b><small>New Cairo · 5 floors · ${n} here</small></span>${i('ChevronRight',21)}</button>
     <div class="spotBar" id="librarySpot" hidden></div>
+    <button class="campus" data-place="plot" style="background:#dcedc9;margin-block:10px">
+    ${i('Trees',40,'#9fce91')}<span><b>Our Garden</b><small>${goods.filter(g=>g.placed).length} placed · Grow and build together</small></span>${i('ChevronRight',21)}</button>
     <div class="places">${places.map(([key,[name,ic]])=>`<button data-place="${key}" class="${key===self().zone?'selected':''}">${i(ic,34,'#ffdb9e')}<b>${name}</b><small>${roster().filter(p=>p.zone===key).length} here</small></button>`).join('')}</div><p>Everyone in room <strong>${code}</strong> shares these places.</p>`)
   library.spotControls()
   all('[data-place]').forEach(b=>b.onclick=()=>auc&&b.dataset.place==='auc'?library.guide():travel(b.dataset.place))
@@ -500,18 +537,44 @@ async function stand(){
   if(ok)world.resetCamera()
   return ok
 }
+let typingTimer,typingSent=0
+function stopTyping(){
+  clearTimeout(typingTimer)
+  if(!typingSent)return
+  typingSent=0
+  world.typing(mine,false)
+  if(socket.connected)socket.emit('typing',{active:false})
+}
+function updateTyping(e){
+  if(!e.target.value.trim()||!socket.connected)return stopTyping()
+  const ms=Date.now()
+  if(!typingSent||ms-typingSent>900){
+    typingSent=ms
+    world.typing(mine,true)
+    socket.emit('typing',{active:true})
+  }
+  clearTimeout(typingTimer)
+  typingTimer=setTimeout(stopTyping,1700)
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTyping()})
 function chat(){
   const panel=$('#chatPanel')
-  if(!panel.hidden){panel.hidden=true;return}
+  if(!panel.hidden){close();return}
   close();unread=0;$('#chat b').hidden=true
   panel.innerHTML=`<header><h2>Room chat</h2>${roundedButton('chatClose','Close chat',i('X',18))}</header><div id="messages"></div><form id="send"><input autocomplete="off" maxlength="500" placeholder="Send a message…" aria-label="Message"><button class="btn green" aria-label="Send">${i('Send',19)}</button></form>`
   panel.hidden=false;drawMessages()
   $('#chatClose').onclick=close
-  $('#send input').focus()
+  const input=$('#send input')
+  input.oninput=updateTyping
+  input.onblur=stopTyping
+  input.focus()
   $('#send').onsubmit=async e=>{
     e.preventDefault()
-    const input=$('#send input'),text=input.value.trim()
-    if(text&&await request('chat',{text})){input.value='';input.focus()}
+    stopTyping()
+    const text=input.value.trim()
+    if(!text)return
+    input.value='';input.focus()
+    if(!await request('chat',{text})&&!input.value)input.value=text
   }
 }
 function drawMessages(){
@@ -519,19 +582,24 @@ function drawMessages(){
   container.innerHTML=messages.length?messages.map(m=>`<div class="${m.id===mine?'mine':''}"><small>${safe(m.name)} · ${new Date(m.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small><span dir="auto">${safe(m.text)}</span></div>`).join(''):'<p>Say hello to your study buddies!<br>Messages stay while the room is occupied.</p>'
   container.scrollTop=container.scrollHeight
 }
-const reactions={heart:['♥','Hearts'],hug:['🫂','Hug'],wave:['👋','Wave'],dance:['🎵','Dance'],cheer:['✨','Cheer'],sleep:['💤','Sleepy']}
+const reactions={
+  heart:['♥','Hearts'],kiss:['😘','Kiss'],hug:['🫂','Hug'],
+  snuggle:['💕','Snuggle'],blush:['☺️','Blush'],highfive:['🙌','High five'],
+  wave:['👋','Wave'],spin:['💫','Twirl'],giggle:['🤭','Giggle'],
+  dance:['🎵','Dance'],cheer:['✨','Cheer'],sleep:['💤','Sleepy']
+}
 function emotes(){
   const others=roster().filter(p=>p.zone===self().zone&&p.id!==mine&&p.mode!=='dnd')
-  show('emotes','Send a little love',`${others.length?`<label>Partner for hugs, cheers and dances</label><select id="target">${others.map(p=>`<option value="${p.id}">${safe(p.name)}</option>`).join('')}</select>`:''}
-    <div class="emoteGrid">${Object.entries(reactions).map(([id,[symbol,name]])=>`<button data-emote="${id}"><b>${symbol}</b>${name}</button>`).join('')}</div>`)
+  show('emotes','Send a little love',`${others.length?`<label for="target">Choose a partner for paired emotes</label><select id="target">${others.map(p=>`<option value="${p.id}">${safe(p.name)}</option>`).join('')}</select>`:''}
+    <div class="emoteGrid">${Object.entries(reactions).map(([id,[symbol,name]])=>`<button data-emote="${id}"><b aria-hidden="true">${symbol}</b>${name}</button>`).join('')}</div>`)
   all('[data-emote]').forEach(b=>b.onclick=()=>{
     const target=$('#target')?.value
     request('emote',{kind:b.dataset.emote,target});close()
   })
 }
 function effect(kind){
-  const symbol=['heart','hug'].includes(kind)?'♥':reactions[kind][0]
-  return [0,1,2,3,4].map(n=>`<span style="--n:${n};--dx:${(n-2)*22}px">${symbol}</span>`).join('')
+  const symbol=['heart','hug','snuggle','blush'].includes(kind)?'♥':reactions[kind][0]
+  return [0,1,2,3,4].map(n=>`<span style="--n:${n};--dx:${(n-2)*22}px">${kind==='kiss'?(n===2?'💋':'♥'):symbol}</span>`).join('')
 }
 
 function choices(id,options,value){
@@ -590,11 +658,15 @@ function profile(id,back=false){
       <label>Activity this week</label>
       <div class="chart">${s.days.map((value,n)=>`<div><small>${duration(value)}</small><div style="height:${4+55*value/Math.max(1,...s.days)}px"></div>${['M','T','W','T','F','S','S'][n]}</div>`).join('')}</div>`:
       `<div class="metrics"><div><b id="profileToday"></b>Today</div><div><b id="profileWeek"></b>This week</div><div><b>${s.streak}d</b>Streak</div></div>
+      <button type="button" id="planPreview"></button>
       <label>Study log</label><div class="log">${current+entries||'<p>Take a seat and start your first study session.</p>'}</div>`}
     </div>
     <div class="row">${button('flip',i('FlipHorizontal2',17)+' Flip')}
     ${own?button('edit',i('SquarePen',17)+' Edit','green')+button('photo',i('Camera',17)+' Photo'):button('sendHeart',art('hearts',20)+' Send hearts','yellow')}</div>
     ${own?'':button('findFriend',i('MapPin',17)+' Meet '+safe(p.name),'full green')}`)
+  if(!back)planner.mount(p)
+  learning.mount(id,'profile')
+  if(own)daily.mount()
   if(!own)$('#findFriend').onclick=()=>meet(id)
   $('#flip').onclick=()=>profile(id,!back)
   if(own){$('#edit').onclick=wardrobe;$('#photo').onclick=studio}
@@ -682,6 +754,14 @@ function studio(){
     if(await change({pose})){prefs.pose=pose;save();profile(mine);notify('Passport photo saved')}
   }
 }
+function studyLinks(p){
+  learning.mount(p.id,'study')
+  daily.mount()
+  const links=document.createElement('div')
+  links.className='studyLinks'
+  links.append($('#learningOpen'),$('#openDaily'))
+  $('#panel header').after(links)
+}
 function studyMenu(){
   const p=self()
   if(p.study){
@@ -690,6 +770,7 @@ function studyMenu(){
       ${button('keep',i('Play',18)+' Continue studying','green full')}
       ${button('stop',i('CircleStop',18)+' Finish session','full')}`)
     library.spotControls()
+    studyLinks(p)
     $('#keep').onclick=close
     $('#stop').onclick=()=>request('stop')
     return
@@ -710,7 +791,7 @@ function studyMenu(){
   show('study','Let’s study',`
     <form id="session">
     <label for="subject">What are you studying?</label>
-    <input id="subject" placeholder="e.g. Biology, chapter 3" maxlength="80" value="${safe(session.subject)}">
+    <input id="subject" placeholder="e.g. Physics, chapter 3" maxlength="80" value="${safe(session.subject)}">
     <label for="seatChoice">Seat · ${zones[p.zone][0]}</label><select id="seatChoice">${seats}</select>
     <label>Activity</label>${choices('tool',{notebook:i('NotebookPen',19)+' Take notes',laptop:i('Laptop',19)+' Laptop'},session.tool)}
     <label>Clock</label>${choices('clock',{stopwatch:'Stopwatch',timer:'Timer',pomodoro:'Pomodoro'},session.mode)}
@@ -722,6 +803,7 @@ function studyMenu(){
     <p id="modeText"></p>
     <button class="btn green full" id="start">${i('BookOpen')} Start studying</button>
     </form>`)
+  studyLinks(p)
   function reflect(){
     $('#lengths').hidden=session.mode==='stopwatch'
     $('#restLabel').hidden=session.mode!=='pomodoro'
@@ -786,9 +868,8 @@ async function boot(){
     $('#loading p').textContent='Meeting your study partner…'
     if(firstVisit)Object.assign(prefs,{name:'Coco',look:buddyLook})
   }
-  await reserveIdentity()
   save()
-  world=makeWorld($('#world'),{profile,sit,stand,label,effect,interact:library.interact,busy:()=>!!dialog,
+  world=makeWorld($('#world'),{profile,sit,stand,label,effect,interact:a=>a.cargo?plot.interact(a):library.interact(a),busy:()=>!!dialog,
     send:position=>socket.volatile.emit('move',position),
     ready:()=>{ready=true;$('#loading').hidden=true}
   })

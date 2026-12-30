@@ -1,0 +1,49 @@
+#learningOpen{background:#fff2d8;flex-wrap:wrap}
+#learningOpen small{font-size:12px;color:#705342}
+#loView{overflow-wrap:anywhere;--lo-fill:#56a983}
+#loView .lo-tools{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;margin:11px 0}
+#loView .btn{font-size:14px;padding:7px 11px;min-height:39px}
+#loView .lo-tools select{width:auto;max-width:48%}
+#loView .lo-source{background:#ffefc4;color:#805327;border-radius:14px;padding:9px 12px}
+#loView .choices button{min-height:39px}
+#loView h3{font-size:20px}
+#loView h4{font-size:16px;margin:14px 0 4px;font-weight:600}
+#loOverall{display:flex;gap:9px;margin:8px 0 15px}
+#loOverall>div{flex:1;min-width:0;border:1px solid #e2cba8;background:#fff0d8;border-radius:16px;padding:10px 12px}
+#loOverall>div:nth-child(2),.lo-substat+.lo-substat{--lo-fill:#cb7d67}
+.lo-stat{display:block;color:#674737;font-size:13px;font-weight:500;line-height:1.4;margin:3px 0}
+.lo-meter{display:block;height:7px;margin-top:4px;border-radius:9px;background:#eadbc7;overflow:hidden}
+.lo-meter span{height:100%;background:var(--lo-fill);display:block;border-radius:inherit}
+#loOverall .lo-meter{height:10px}
+.lo-body{display:grid;grid-template-columns:minmax(175px,32%) minmax(0,1fr);gap:16px;align-items:start}
+.lo-subjects{display:grid;gap:5px}
+.lo-subjects button{background:#fff7e8;text-align:left;border:1.4px solid #e3ccb2;padding:7px 11px;border-radius:14px}
+.lo-subjects button[aria-pressed=true]{border-color:#8f6a50;background:#e3f3dd}
+.lo-paper{border-radius:18px;padding:14px 16px;border:1px solid #e2cba8;background:#fffcf6}
+.lo-substat{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+.lo-substat .lo-stat{flex:0 0 60%;text-align:right}
+.lo-entry{display:flex;align-items:flex-start;border-top:1px dashed #deceb8;gap:9px;padding:5px 0}
+.lo-entry details{flex:1;min-width:0}
+.lo-entry button{width:38px;min-height:38px;padding:4px}
+#loView summary{cursor:pointer;padding:8px 0;font-size:15px}
+.lo-entry summary small{font-size:11px;white-space:nowrap}
+.lo-entry details p{margin:3px 0 10px;user-select:text}
+#loView input[type=checkbox]{appearance:auto;width:22px;height:22px;accent-color:#3d8661;flex:none;min-height:0;margin:7px 0;cursor:pointer}
+#loView input:disabled{cursor:default}
+#loView .lo-tick{display:flex;align-items:center;gap:9px;margin:0;cursor:pointer;font-size:14px;font-weight:500}
+#loView textarea{resize:vertical;user-select:text;font:inherit;color:inherit;padding:10px;border:1.6px solid #ad856d;background:#fffefa;border-radius:13px;width:100%}
+#loView textarea:focus-visible,#loView summary:focus-visible{outline:3px solid #55918d}
+#loView label :is(textarea,select,input:not([type=checkbox])){display:block;margin-top:5px}
+#loView .lo-old,#loReview:not(:empty){margin-top:13px;background:#fff0d8;border-radius:14px;padding:10px 14px}
+#loView .lo-old>div,#loReview>div{max-height:30dvh;overflow:auto;overscroll-behavior:contain}
+.lo-empty{padding:8px 0}
+@media(max-width:620px){
+  .lo-body{display:block}
+  .lo-paper{padding:10px;margin-top:12px}
+  .lo-subjects{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lo-subjects button{font-size:14px;padding:4px 7px}
+  #loOverall>div{padding:9px}
+  .lo-stat{font-size:12px}
+  #loView .btn{font-size:13px;padding:6px}
+  #loView .lo-tools{gap:5px}
+}

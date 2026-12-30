@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { buildPlot } from './plot.js'
 import { buildCafe } from './cafe'
 import { buildGarden } from './garden'
 import { makeAvatar } from './avatars'
@@ -11,7 +12,7 @@ import { buildStreet } from './street'
 import { makeBackground } from './background'
 import { buildLibrary } from './library/index.js'
 import { inLibrary, planFor } from '../library.js'
-const builders={cafe:buildCafe,garden:buildGarden,room:buildRoom,classroom:buildClassroom,plaza:buildPlaza,street:buildStreet}
+const builders={plot:buildPlot,cafe:buildCafe,garden:buildGarden,room:buildRoom,classroom:buildClassroom,plaza:buildPlaza,street:buildStreet}
 
 const point=new T.Vector3(), ground=new T.Plane(new T.Vector3(0,1,0),0)
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
@@ -95,14 +96,16 @@ export function makeWorld(canvas,actions) {
     if(zone===name)return
     if(map){
       scene.remove(map.root)
+      if(map.dynamic)scene.remove(map.dynamic)
       map.dispose?.()
     }
     zone=name
     const large=inLibrary(zone)
     map=large?buildLibrary(zone):(maps[zone]??=builders[zone]())
-    outdoors.visible=!large
+    outdoors.visible=!large&&zone!=='plot'
+    if(map.dynamic)scene.add(map.dynamic)
     sun.position.set(-3,10,6).multiplyScalar(large?5:1)
-    const r=large?28:9
+    const r=large?28:zone==='plot'?16:9
     Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,far:large?110:31})
     sun.shadow.camera.updateProjectionMatrix()
     hoverAction=nearby=null;hoverSeat=-1;cue.hidden=true
@@ -118,6 +121,17 @@ export function makeWorld(canvas,actions) {
       document.querySelector('#labels').append(el);hints.push(el)
     })
     resetCamera(arrival)
+  }
+  function garden(items){
+    if(maps.plot?.setItems(items)&&zone==='plot'){
+      nav=navigation(map)
+      background.invalidate()
+      if(me&&!me.info.seat&&!nav.clear(me.info.x,me.info.z)){
+        Object.assign(me.info,nav.nearest(me.info.x,me.info.z))
+        actions.send({x:me.info.x,z:me.info.z,yaw:me.info.yaw})
+      }
+      clearWalk()
+    }
   }
   function resetCamera(focus=me?.info) {
     zoom=1
@@ -194,8 +208,10 @@ export function makeWorld(canvas,actions) {
     const w=innerWidth,h=innerHeight
     const mx=map.limits?w*.33:Math.min(65,w*.32)
     const my=map.limits?h*.36:Math.min(140,h*.35)
+    // Keep a strip of tappable lawn below the avatar above the carry controls.
+    const bottom=map.delivering?clamp(h*.86-205,h*.4,h*.56):h-my
     const dx=screen.x-clamp(screen.x,mx,w-mx)
-    const dy=screen.y-clamp(screen.y,my,h-my)
+    const dy=screen.y-clamp(screen.y,my,bottom)
     following=Math.abs(dx)+Math.abs(dy)>.08
     if(!following)return
     const k=(1-Math.exp(-dt*12))/scale
@@ -256,6 +272,7 @@ export function makeWorld(canvas,actions) {
     setMap(self.zone,self)
     for(const [key,b] of people){
       if(players.some(p=>p.id===key&&p.zone===zone))continue
+      clearTimeout(b.typingTimeout)
       b.avatar.dispose();b.group.removeFromParent();b.tag.remove()
       people.delete(key)
     }
@@ -295,6 +312,7 @@ export function makeWorld(canvas,actions) {
         b.opened=p.id==='buddy'?clock-5:clock
       }
       b.info=p
+      if(p.id!==id&&self.mode==='dnd')typing(p.id,false)
       if(p.id===id)me=b
     }
     refresh()
@@ -314,9 +332,9 @@ export function makeWorld(canvas,actions) {
     const b=people.get(id)
     if(!b)return
     const partner=people.get(target)
-    b.emote={kind,at:clock,target}
-    if(partner && ['hug','dance','cheer'].includes(kind)&&partner.info.mode!=='dnd'){
-      partner.emote={kind,at:clock,target:id}
+    b.emote={kind,at:clock,target,x:b.info.x,z:b.info.z}
+    if(partner && partner!==b && ['hug','dance','cheer','kiss','snuggle','highfive'].includes(kind)&&partner.info.mode!=='dnd'){
+      partner.emote={kind,at:clock,target:id,reply:true,x:partner.info.x,z:partner.info.z}
     }
     const effect=document.createElement('div')
     effect.className='effect'
@@ -324,7 +342,25 @@ export function makeWorld(canvas,actions) {
     b.tag.append(effect)
     setTimeout(()=>effect.remove(),2800)
   }
+  function typing(id,active){
+    const b=people.get(id)
+    if(!b)return
+    clearTimeout(b.typingTimeout)
+    let dots=b.tag.querySelector('.typing')
+    if(!active){dots?.remove();return}
+    if(!dots){
+      dots=document.createElement('span')
+      dots.className='typing'
+      dots.setAttribute('role','img')
+      dots.setAttribute('aria-label',b.info.name+' is typing')
+      dots.innerHTML='<i></i><i></i><i></i>'
+      b.tag.append(dots)
+    }
+    // A missing stop packet must never leave a permanent bubble.
+    b.typingTimeout=setTimeout(()=>dots.remove(),2800)
+  }
   function say(id,text){
+    typing(id,false)
     const tag=people.get(id)?.tag
     if(!tag)return
     tag.querySelector('.saying')?.remove()
@@ -355,6 +391,7 @@ export function makeWorld(canvas,actions) {
       if(Math.hypot(p.x-e.clientX,p.y-e.clientY)<scale*.69)return {index:i}
     }
     for(const action of map.actions||[]){
+      if(action.disabled)continue
       const p=project(action.x,action.h,action.z)
       if(Math.hypot(p.x-e.clientX,(p.y-e.clientY)*1.14)<scale*action.r)return {action}
     }
@@ -490,23 +527,42 @@ export function makeWorld(canvas,actions) {
     marker.scale.setScalar(1+Math.sin(clock*6)*.12)
     map?.update?.(clock,dt)
     const placed=[]
+    for(const [id,b] of people)b.carry=map.carry?.(id,b.group.position)
     for(const [id,b] of people){
       const p=b.info,g=b.group
       const elapsed=clock-(b.emote?.at??0)
       if(elapsed>2.85)b.emote=null
-      const kind=b.emote?.kind, partner=people.get(b.emote?.target)
+      const carry=b.carry,kind=carry?undefined:b.emote?.kind, partner=people.get(b.emote?.target)
       let yaw=p.yaw,x=p.x,z=p.z
-      if(kind==='hug'&&partner&&!p.seat&&!partner.info.seat&&partner.emote?.target===id){
+      if(carry)yaw=Math.atan2(carry.x-x,carry.z-z)
+      // Only pose the rendered groups. Leave actual positions and paths untouched.
+      const paired=partner && !carry && !partner.carry && !p.seat && !partner.info.seat &&
+        partner.emote?.target===id && partner.emote.kind===kind && partner.info.mode!=='dnd' && p.mode!=='dnd' &&
+        (kind==='hug' || (['kiss','snuggle','highfive'].includes(kind) && dist(p,partner.info)<2.65 &&
+          dist(p,b.emote)<.08 && dist(partner.info,partner.emote)<.08))
+      if(paired&&(kind==='snuggle'||kind==='kiss')){
+        // Stage the pair side by side in the current camera, so both faces
+        // are visible even when they started directly behind one another.
+        const q=partner.info,c=Math.cos(angle),s=Math.sin(angle)
+        const offset=(q.x-x)*c-(q.z-z)*s
+        const side=Math.abs(offset)<.01?(b.emote.reply?-1:1):Math.sign(offset)
+        const squeeze=Math.min(1,Math.max(0,(elapsed-.34)*2),Math.max(0,(2.6-elapsed)*2))
+        const radius=kind==='kiss'?.62-.12*squeeze:.53
+        yaw=angle+side*(kind==='kiss'?.83+.33*squeeze:.27)
+        x=(x+q.x)/2-side*c*radius
+        z=(z+q.z)/2+side*s*radius
+      }else if(paired){
         const q=partner.info,a=Math.atan2(q.x-x,q.z-z)
-        yaw=a
-        x=(x+q.x)/2-Math.sin(a)*.49
-        z=(z+q.z)/2-Math.cos(a)*.49
+        yaw=dist(q,p)<.01?(b.emote.reply?-1:1)*Math.PI/2:a
+        const radius=kind==='highfive'?.66:.49
+        x=(x+q.x)/2-Math.sin(yaw)*radius
+        z=(z+q.z)/2-Math.cos(yaw)*radius
       }
-      const k=1-Math.exp(-dt*(kind==='hug'?5:13))
-      const walking=!p.seat&&(b===me?localMoving:dist(p,g.position)>.054)
+      const k=1-Math.exp(-dt*(paired?5:13))
+      const walking=!p.seat&&(b===me?localMoving:dist(paired?{x,z}:p,g.position)>.054)
       g.position.x+=(x-g.position.x)*k;g.position.z+=(z-g.position.z)*k
       g.rotation.y+=Math.atan2(Math.sin(yaw-g.rotation.y),Math.cos(yaw-g.rotation.y))*k
-      b.avatar.update(clock,dt,{walking,seated:!!p.seat,studying:p.study?.tool,emote:kind,elapsed})
+      b.avatar.update(clock,dt,{walking,seated:!!p.seat,studying:p.study?.tool,emote:kind||(carry?'paws':undefined),elapsed,paired,reply:b.emote?.reply})
       b.prop?.update(clock,clock-b.opened,b.bench)
       const pos=project(g.position.x,b.avatar.root.position.y+2.03,g.position.z)
       if(map.limits){
@@ -539,8 +595,10 @@ export function makeWorld(canvas,actions) {
       el.style.transform='translate('+p.x+'px,'+p.y+'px) translate(-50%,-100%)'
     })
     if(map?.actions){
-      nearby=hoverAction||(!me.info.seat&&map.actions.filter(a=>dist(a,me.info)<a.r+1.55)
+      if(hoverAction?.disabled||hoverAction?.cargo&&!map.actions.includes(hoverAction))hoverAction=null
+      nearby=hoverAction||(!me.info.seat&&map.actions.filter(a=>!a.disabled&&dist(a,me.info)<a.r+1.55)
         .sort((a,b)=>dist(a,me.info)-dist(b,me.info))[0])
+      if(nearby?.cargo&&!hoverAction)nearby=null
       if(cue.hidden!==!nearby)cue.hidden=!nearby
       if(nearby){
         const a=nearby,p=project(a.x,a.h+a.r*.7+.32,a.z)
@@ -552,7 +610,7 @@ export function makeWorld(canvas,actions) {
     if(!scheduled&&me){scheduled=true;actions.ready()}
   }
   requestAnimationFrame(tick)
-  return {sync,refresh,move,reaction,say,findSeat,seatList,standSpot,zoomBy,resetCamera,studyCamera,clearWalk,arrival,walkTo}
+  return {garden,sync,refresh,move,reaction,typing,say,findSeat,seatList,standSpot,zoomBy,resetCamera,studyCamera,clearWalk,arrival,walkTo}
 }
 
 

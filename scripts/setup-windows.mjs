@@ -29,7 +29,7 @@ async function ensure(name, url, digest) {
 
 function prepareSource() {
   const updated = path => existsSync(path) ? statSync(path).mtimeMs : 0
-  const inputs = ['index.html', 'vite.config.js', 'package.json', 'package-lock.json', 'library.js', 'src', 'public']
+  const inputs = ['index.html', 'vite.config.js', 'package.json', 'package-lock.json', 'library.js', 'harvest.js','learning.js', 'src', 'public']
   const installed = updated('node_modules/.package-lock.json')
   const install = !existsSync('node_modules/.bin/vite.cmd') || !existsSync('node_modules/socket.io/package.json')
     || updated('package-lock.json') > installed || updated('package.json') > installed

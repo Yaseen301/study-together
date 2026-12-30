@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { createGzip } from 'node:zlib'
 import { Server } from 'socket.io'
 import { sharing } from './distance.mjs'
-import {object, fail, clean, appearance, profileFields, calendar, statistics, bucket,
+import {joinGarden, focusSQL, object, fail, clean, appearance, profileFields, calendar, statistics, bucket,
   deadline, finishSession, broadcast, bindActions} from './engine.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -98,6 +98,7 @@ function storage(directory) {
   db.exec(`
     PRAGMA busy_timeout = 3000;
     PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS extras (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS library_spots (code TEXT PRIMARY KEY, seat TEXT);
     CREATE TABLE IF NOT EXISTS partners (
@@ -111,6 +112,9 @@ function storage(directory) {
     CREATE INDEX IF NOT EXISTS by_profile ON sessions (profile, started DESC);
     DELETE FROM sessions WHERE started = ended;
   `)
+  const read=db.prepare('SELECT value FROM extras WHERE key=?')
+  const write=db.prepare('INSERT OR REPLACE INTO extras(key,value) VALUES(?,?)')
+  const focus=db.prepare(focusSQL)
   const exists = db.prepare('SELECT 1 FROM rooms WHERE code = ?')
   const savedSpot = db.prepare('SELECT seat FROM library_spots WHERE code = ?')
   const saveSpot = db.prepare('INSERT OR REPLACE INTO library_spots(code,seat) VALUES(?,?)')
@@ -130,6 +134,9 @@ function storage(directory) {
   }
 
   return {
+    read:key=>JSON.parse(read.get(key)?.value??'null'),
+    write:(key,value)=>write.run(key,JSON.stringify(value)),
+    focus:(profile,start,end,skip)=>focus.get(end,start,profile,skip,start,end).ms,
     createRoom() {
       for (;;) {
         const code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('')
@@ -180,11 +187,15 @@ export function createStudyServer({
     const { socket, room, profile } = member
     city.left(member, switching)
     endStudy(member)
+    room.garden.release(member)
     socket.leave(room.code)
     profiles.delete(profile)
     room.members.delete(socket.id)
-    if (!room.members.size) rooms.delete(room.code)
-    else broadcast(room, 'left', { id: socket.id })
+    if (!room.members.size){room.garden.halt();rooms.delete(room.code)}
+    else {
+      broadcast(room, 'left', { id: socket.id })
+      room.garden.refresh(true)
+    }
   }
 
   io.on('connection', connect)
@@ -230,13 +241,15 @@ export function createStudyServer({
       const fields = profileFields(data)
       if (!fields) return fail('Invalid goal, pose or join date.')
       let dates
-      try { dates = calendar(clean(tz, 80)) } catch { dates = calendar('UTC') }
+      tz=clean(tz,80)||'UTC'
+      try { dates=calendar(tz) } catch { tz='UTC';dates=calendar(tz) }
 
       const profile = guest ? 'guest:' + guest.slot : createHash('sha256').update(token).digest('hex')
       const previous = profiles.get(profile)
       const current = rooms.get(code)
       if (current && current.members.size >= 8 && previous?.room !== current) return fail('This room has 8 friends already.')
       const snapshot = room => ({
+        garden:room.garden.snapshot(),
         code: room.code, id: socket.id, now: now(), messages: room.messages, spot: room.spot,
         ...(guest ? { hostId: city.hostId() } : { city: city.view(member) }),
         // Offer a Wi-Fi invite only to the local host, never to remote visitors.
@@ -255,9 +268,10 @@ export function createStudyServer({
         id: socket.id, name, look, zone: 'cafe', ...spawn(room), seat: null,
         mode: 'open', voice: false, study: null, goal: '', pose: '', joined: now(), ...fields,
       }
-      member = { profile, room, player, socket, calendar: dates, active: null }
+      member = { profile, room, player, socket, calendar: dates, tz, active: null }
       player.stats = store.stats(member, now())
       room.members.set(socket.id, member)
+      joinGarden(member,store,now).refresh(true)
       rooms.set(code, room)
       profiles.set(profile, member)
       socket.join(code)
@@ -279,6 +293,7 @@ export function createStudyServer({
     const time = now()
     const checkpoint = time >= nextSave
     if (checkpoint) nextSave = time + 30_000
+    for(const room of rooms.values())room.garden.refresh()
     for (const member of profiles.values()) {
       if (time >= deadline(member.player)) {
         endStudy(member, time)

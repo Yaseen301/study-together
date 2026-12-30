@@ -7,9 +7,10 @@ if (-not (Test-Path -LiteralPath $work)) { New-Item -ItemType Directory -Path $w
 $archive = Join-Path $work ('source-' + [guid]::NewGuid().ToString('N') + '.zip')
 $target = Join-Path $root 'Study-Together.zip'
 $files = @(
-  '.gitignore','.gitattributes','README.md','SERVER.md','Start here.html','docs/HOSTING.md',
+  '.gitignore','.gitattributes','README.md','SERVER.md','Start here.html','docs/HOSTING.md','docs/LEARNING.md','docs/VOICE.md','docs/GARDEN.md','docs/carry.png','docs/learning.png',
+  'docs/planner.png','docs/kiss.png',
   'Start Study Together.cmd','Set up our link.cmd','Open AUC Library.cmd',
-  'package.json','package-lock.json','index.html','vite.config.js','library.js','engine.js',
+  'package.json','package-lock.json','index.html','vite.config.js','library.js','engine.js','delivery.js','together.js','harvest.js','learning.js',
   'distance.mjs','tunnel.mjs','launcher.mjs','server.mjs',
   'public/study.ico','public/paw.svg','public/THIRD-PARTY-NOTICES.txt',
   'online/worker.js','online/wrangler.jsonc','online/package.json','online/package-lock.json',
@@ -17,7 +18,7 @@ $files = @(
 )
 foreach ($folder in @('src','src/library','tests','online/tests','scripts')) {
   foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $root $folder) -File)) {
-    if ($file.Name -match '^[a-z0-9.-]+\.(js|mjs|css|ps1)$' -and -not $file.Name.StartsWith('.')) {
+    if ($file.Name -match '^[a-zA-Z0-9.-]+\.(js|mjs|css|ps1)$' -and -not $file.Name.StartsWith('.')) {
       $files += "$folder/$($file.Name)"
     }
   }

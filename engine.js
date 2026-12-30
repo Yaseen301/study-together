@@ -1,9 +1,20 @@
 import { allZones as zones, validLocation, librarySpot } from './library.js'
 
+import {updateLearning,initialLearning} from './learning.js'
+import {sharedGarden} from './together.js'
+
+export function joinGarden(m,store,now){
+  m.player.learning=store.read('learning:'+m.profile)??initialLearning()
+  return m.room.garden??=sharedGarden(m.room,store,now,calendar,broadcast)
+}
+export const focusSQL=`SELECT COALESCE(SUM(MIN(ended,?)-MAX(started,?)),0) AS ms
+  FROM sessions WHERE profile=? AND id!=? AND ended>? AND started<? AND ended-started>=1000`
+
 // The local Node server and the optional Cloudflare room share the same
 // study clock, profile validation, calendar boundaries and room events.
 const dayMs = 86_400_000
-const emotions = ['heart', 'hug', 'wave', 'cheer', 'dance', 'sleep']
+const emotions = ['heart', 'hug', 'wave', 'cheer', 'dance', 'sleep',
+  'kiss', 'snuggle', 'blush', 'highfive', 'spin', 'giggle']
 const styles = ['species', 'hat', 'glasses', 'scarf', 'outfit', 'hatColor', 'outfitColor', 'scarfColor', 'furColor']
 
 // Compare local calendar dates as integer day numbers. Never assume a local
@@ -57,6 +68,7 @@ export function statistics(member, now, rows) {
   member.date = today
   return {
     total, stars, today: elapsed(today), week: days.reduce((a, b) => a + b, 0), days, streak, recent,
+    localDate: new Date(today * dayMs).toISOString().slice(0,10),
     todayStart: midnight(today), weekStart: midnight(monday),
   }
 }
@@ -129,6 +141,7 @@ export function finishSession(member, time, store) {
   member.active = null
   member.player.study = null
   member.player.stats = store.stats(member, time)
+  member.room.garden?.refresh(true)
 }
 
 // Local and invited sockets use separate listeners but share the room.
@@ -136,13 +149,71 @@ export function broadcast(room, event, value, except) {
   for (const { socket } of room.members.values()) if (socket !== except) socket.emit(event, value)
 }
 
+// Use civil dates, even when the two passports are in different time zones.
+function civilDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN
+  const time = Date.parse(value + 'T00:00:00Z')
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0,10) === value ? time : NaN
+}
+
+// Both stores execute this read/modify/write synchronously. A revision also
+// serves as a unique task ID, so late requests cannot edit a replacement row.
+function weeklyPlan(member, store, {id, week, op, revision, task, day, text, done}) {
+  const owner = member.room.members.get(id)
+  if (!owner) return fail('That friend has left the room.')
+  const start = civilDate(week)
+  if (new Date(start).getUTCDay() !== 1) return fail('Choose a week starting on Monday.')
+  if (op !== undefined && owner !== member) return fail('Only the owner can edit this list.')
+  const key = 'plan:' + owner.profile + ':' + week
+  const plan = store.read(key) ?? {revision:0, tasks:[]}
+  if (op === undefined) return {plan}
+  if (revision !== plan.revision) return fail('Your list changed. Please check it and try again.')
+  const title = clean(text, 140)
+  if ((op === 'add' || op === 'edit') && !title) return fail('Use 1 to 140 characters per task.')
+  if (op === 'add') {
+    const date = civilDate(day)
+    if (day !== '' && !(date >= start && date < start + 7 * dayMs)) return fail('Choose a day in this week.')
+    if (plan.tasks.length >= 80) return fail('This week already has 80 tasks.')
+    plan.tasks.push({id:revision + 1, day, text:title, done:false})
+  } else {
+    const item = plan.tasks.find(row => row.id === task)
+    if (!item) return fail('This task is no longer on the list.')
+    if (op === 'edit') item.text = title
+    else if (op === 'check' && typeof done === 'boolean') item.done = done
+    else if (op === 'remove') plan.tasks.splice(plan.tasks.indexOf(item), 1)
+    else return fail('Unknown task change.')
+  }
+  plan.revision++
+  store.write(key, plan)
+  broadcast(member.room, 'planChanged', {id, week, revision:plan.revision}, member.socket)
+  return {plan}
+}
+
 export function bindActions(on, current, {publish, endStudy, store, remember, now}) {
+  on('plan', data => weeklyPlan(current(), store, data), 24, 10)
+  on('typing', ({ active }) => {
+    if (typeof active !== 'boolean') return fail('Invalid typing state.')
+    const member = current()
+    broadcast(member.room, 'typing', { id:member.player.id, active }, member.socket)
+  }, 12, 5)
+  on('learning',data=>{
+    const member=current()
+    const result=updateLearning(member.player.learning,data)
+    if(!result.learning)return result
+    store.write('learning:'+member.profile,result.learning)
+    member.player.learning=result.learning
+    return publish()
+  },22,8)
+  on('goal',data=>current().room.garden.goal(current(),data))
+  on('cargo',data=>current().room.garden.cargo(current(),data),20,10)
+
   on('move', data => {
     const member = current()
     const { player, room } = member
     const next = position(data, player.zone)
     if (!next || player.seat) return fail('Stand up before moving to a valid position.')
     Object.assign(player, next)
+    if(player.zone==='plot')room.garden.move(member)
     broadcast(room, 'move', { id: player.id, ...next }, member.socket)
   }, 50, 40)
 
@@ -160,12 +231,19 @@ export function bindActions(on, current, {publish, endStudy, store, remember, no
       if (data.voice && member.player.zone === 'auc2') return fail('Voice is off on the silent floor.')
       next.voice = data.voice
     }
+    if ((next.mode??member.player.mode)==='dnd') next.voice=false
+    if('muted' in data){
+      if(typeof data.muted!=='boolean')return fail('Invalid mute setting.')
+      next.muted=data.muted
+    }
+    if(!(next.voice??member.player.voice))next.muted=false
     if ('look' in data) {
       const look = appearance(data.look)
       if (!look) return fail('Invalid outfit.')
       next.look = { ...member.player.look, ...look }
     }
     Object.assign(member.player, next)
+    if(next.name)member.room.garden.refresh(true)
     if (['look','goal','joined','pose','name'].some(k => k in next)) remember(member)
     return publish()
   })
@@ -183,8 +261,9 @@ export function bindActions(on, current, {publish, endStudy, store, remember, no
       }
     }
     if (seat !== player.seat) endStudy(member)
+    if(player.zone==='plot')room.garden.release(member)
     Object.assign(player, next, { zone, seat })
-    if (zone === 'auc2') player.voice = false
+    if (zone === 'auc2') player.voice = player.muted = false
     return publish()
   })
 
@@ -210,6 +289,7 @@ export function bindActions(on, current, {publish, endStudy, store, remember, no
     const startedAt = now()
     member.active = store.begin(member.profile, subject, startedAt)
     member.player.study = { subject, tool, startedAt, seconds }
+    member.room.garden.refresh(true)
     return publish()
   })
 
@@ -241,6 +321,7 @@ export function bindActions(on, current, {publish, endStudy, store, remember, no
     const member = current()
     const peer = member.room.members.get(to)
     if (!peer || peer === member || !object(data)) return fail('Invalid voice peer.')
+    if([member.player,peer.player].some(p=>!p.voice||p.mode==='dnd'||p.zone==='auc2'))return fail('Both friends need to join voice.')
     peer.socket.emit('signal', { from: member.socket.id, data })
   }, 100, 50)
 }

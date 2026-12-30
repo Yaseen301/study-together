@@ -90,6 +90,7 @@ dome.normalizeNormals()
 // a single soft-edged shade and a few paper flecks replace shiny highlights.
 function gouache() {
   const material = new THREE.ShaderMaterial({
+    uniforms:{cheekHeat:{value:0}},
     vertexColors:true,
     vertexShader:`
       attribute float brushWidth;
@@ -104,6 +105,7 @@ function gouache() {
       }
     `,
     fragmentShader:`
+      uniform float cheekHeat;
       varying vec3 pigment, surface, paper;
       varying float edgeWidth;
       float speck(vec3 v) {
@@ -131,10 +133,11 @@ function gouache() {
         // Painted directly on the cheek mesh so they follow it in profile.
         if(edgeWidth>.31 && paper.z>.12){
           vec2 c=(vec2(abs(paper.x),paper.y)-vec2(.312,-.122))*vec2(11.9,17.4);
+          c*=1.-.39*cheekHeat;
           c.y-=.18*c.x;
           float dab=length(c)+.06*dry+.09*grain;
           float blush=1.-smoothstep(.55,1.18,dab);
-          base=mix(base,vec3(1.,.19,.20),blush*(.57+.085*grain+.04*dry));
+          base=mix(base,vec3(1.,.19,.20),blush*(.57+.085*grain+.04*dry+.31*cheekHeat));
           float hatch=length(vec2((abs(c.x-.13*c.y)-.16)*11.,c.y*2.65));
           base=mix(base,vec3(1.,.72,.61),.56*(1.-smoothstep(.55,1.35,hatch)));
         }
@@ -692,6 +695,13 @@ export function makeAvatar(look = {}) {
     first = false
     const wave = emote==='wave', dance = emote==='dance'
     const cheer = emote==='cheer', hug = emote==='hug', love = emote==='heart'
+    const kiss = emote==='kiss', cuddle = emote==='snuggle', blush = emote==='blush'
+    const five = emote==='highfive', spin = emote==='spin', giggle = emote==='giggle'
+    const press = THREE.MathUtils.smoothstep(elapsed,.42,.98)*(1-THREE.MathUtils.smoothstep(elapsed,1.8,2.48))
+    const laugh = giggle ? Math.sin(elapsed*19) : 0
+    const turn = spin ? THREE.MathUtils.smoothstep(elapsed,.18,2.54) : 0
+    const warmth = (blush || kiss || cuddle) ? .55 + .45*press : 0
+    material.uniforms.cheekHeat.value += (warmth-material.uniforms.cheekHeat.value)*k
     const asleep = emote==='sleep'
     const paws = emote==='paws', think = emote==='think', shy = emote==='shy'
     step += ((walking && !seated ? 1 : 0) - step) * k
@@ -700,25 +710,29 @@ export function makeAvatar(look = {}) {
     phase += dt * 11.5
     const swing = Math.sin(phase) * step
     const beat = Math.sin(elapsed*8), sway = Math.sin(t*2.81+seed)
-    const bounce = (cheer || dance) ? Math.max(0,beat) * (seated ? .04 : .155) : 0
+    const bounce = (cheer || dance || spin) ? Math.max(0,beat) * (seated ? .04 : .155)
+      : five ? Math.max(0,1-Math.abs(elapsed-1.03)*3.4)*(seated ? .025 : .103) : .022*laugh
+    root.rotation.y = seated ? .39*Math.sin(turn*PI*2) : turn*PI*4
     body.position.y = -.104*seat + Math.abs(swing)*.054 + bounce
     body.position.z = .051*work
-    body.rotation.x = .083*work
-    body.rotation.z += ((dance ? .119*beat : .048*swing) - body.rotation.z)*k
+    body.rotation.x = .083*work + .039*laugh
+    body.rotation.z += ((dance ? .119*beat : blush ? .079*beat : .048*swing) - body.rotation.z)*k
     body.rotation.y += ((dance ? .339*beat : -.078*swing) - body.rotation.y)*k
     head.position.y = 1.13 + sway*.009 - .016*work
     const tiltUp = state.portrait||emote==='portrait' ? -.215 : -.485
-    const pitch = tiltUp + (asleep ? .286 : think ? -.138 : shy ? .132 : work*.101 + (hug ? .115 : 0))
-    const yaw = wave||dance ? .163*beat : think ? .228 : .048*sway
-    const tilt = think ? -.241 : shy||asleep ? .217 : love||hug ? .155 : wave ? -.111 : .021*sway
+    const pitch = tiltUp + (kiss ? (state.paired ? .12 : -.137)*press : blush ? .215 : giggle ? .095*laugh
+      : asleep ? .286 : think ? -.138 : shy ? .132 : work*.101 + (hug ? .115 : 0))
+    const yaw = wave||dance ? .163*beat : think ? .228 : blush ? .25*Math.sin(elapsed*4) : .048*sway
+    const tilt = cuddle ? .29 + .098*Math.sin(elapsed*5) : kiss ? -.16*press : giggle ? .143*beat
+      : think ? -.241 : shy||asleep ? .217 : love||hug ? .155 : wave ? -.111 : .021*sway
     head.rotation.x += (pitch - .019*sway + .016*Math.cos(phase*2)*work - head.rotation.x)*k
     head.rotation.y += (yaw - head.rotation.y)*k
     head.rotation.z += (tilt - head.rotation.z)*k
     if(tail) tail.rotation.y = .426*sway + .26*swing
     const blink = (t+seed)%3.7
     eyes.scale.y = emote ? 1 : Math.max(.025,Math.min(1,Math.abs(blink-.1)*11))
-    closed.visible = asleep || hug
-    grin.visible = cheer || love || dance || shy
+    closed.visible = asleep || hug || cuddle || (kiss && press>.35)
+    grin.visible = cheer || love || dance || shy || five || spin || giggle || blush
     eyes.visible = !grin.visible && !closed.visible
     for(let i=0;i<2;i++) {
       const s = sides[i]
@@ -728,9 +742,35 @@ export function makeAvatar(look = {}) {
       foot.position.z = seat*.035
       let x = .167*s, y = -1, z = .114 + .638*s*swing + .651*seat
       let reach = 1, lift = 0, lean = 0
-      const raised = wave && s===-1
+      const raised = (wave && s===-1) || (five && s===(state.reply ? 1 : -1))
       palms[i].visible = paws || raised
-      if (paws) {
+      if (five && raised) {
+        x = s*(.87-.66*press)
+        y = 1.23-.54*press
+        z = .51+.54*press
+        reach = 1.26+.24*press
+        lean = .158
+        lift = .084
+      } else if (kiss && !state.paired) {
+        // Bring both paws to the muzzle, then send the kiss outwards.
+        x = s*(-.48+.98*press)
+        y = 1.03-.95*press
+        z = 1
+        reach = 1.49-.18*press
+        lean = .176
+        lift = .099
+      } else if (blush || giggle) {
+        x = (blush ? .078 : -.42)*s
+        y = .84+.18*laugh
+        z = 1
+        reach = 1.4
+        lean = .165
+        lift = .085
+      } else if (spin) {
+        x = s
+        y = .26*beat
+        z = .28
+      } else if (paws) {
         x = .137*s
         y = .681 + .035*beat
         z = 1
@@ -749,7 +789,7 @@ export function makeAvatar(look = {}) {
         y = asleep ? .163 : -.561
         z = 1
         lean = .088
-      } else if (hug) {
+      } else if (hug || kiss || cuddle) {
         x = -.423*s
         y = .157
         z = 1

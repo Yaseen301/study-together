@@ -1,0 +1,50 @@
+#planPreview{background:#fffaf1;border:1.6px solid #d7b89c;border-radius:14px;padding:10px;display:flex;gap:8px;align-items:center;width:100%;text-align:left}
+#planPreview span{flex:1;min-width:0}
+#planPreview small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#planPreview strong{font-size:12px;font-weight:500;color:#49684d}
+#panel.planner{width:min(548px,100%)}
+.planner header{margin-bottom:12px;overflow-wrap:anywhere}
+.planToolbar,.planNav,.planner h3,.planner form,.planItem,.planItem label{display:flex;align-items:center;gap:7px}
+.planToolbar{flex-wrap:wrap}
+.planToolbar button,.planNav button,.planItem>button,.planItem form button{border-radius:12px;min-width:35px;min-height:35px}
+.planToolbar button{font-size:14px;padding:6px 8px;background:#f4e6ce}
+#planToday{margin-left:auto;background:#dcebd3}
+#planDate{font-size:14px;width:auto;min-height:35px;padding:4px 6px}
+.planNav{justify-content:space-between;margin:11px 0 7px;text-align:center}
+.planNav b{font-size:18px}
+.planNav button{background:#ffe19a;border:1.5px solid #d3a669}
+.planDays{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.planDays button{border-radius:14px;background:#f6e9d4;padding:7px 0 4px;font-size:13px;border:1.5px solid transparent}
+.planDays button[aria-current]{border-color:#88a076}
+.planDays button[aria-pressed=true]{background:#bde5cd;border-color:#688466;box-shadow:0 2px #73907555}
+.planDays b{display:block;font-size:20px}
+.planDays small{font-size:12px;color:#69503e}
+#planContent section{padding:13px;border-radius:17px;border:1.5px solid #e2c2a4;margin-top:14px;background:#fff0dc}
+#planContent #weeklyTasks{background:#f1f3df;border-color:#c2c79e}
+.planner h3{justify-content:space-between;font-size:18px}
+.planner form{width:100%;margin-top:8px}
+.planner form input{min-width:0}
+.planner form button{flex:none}
+.planItem{margin-top:7px;gap:3px;overflow-wrap:anywhere;background:#fffaf1;border-radius:12px;padding:3px 5px 3px 10px}
+.planItem>span,.planItem label{flex:1}
+.planItem label{min-height:36px;margin:0;font-weight:500;font-size:16px}
+.planItem label:has(:enabled){cursor:pointer}
+.planItem label input{flex:none;width:20px;height:20px;min-height:0;accent-color:#508366;margin:0;cursor:inherit}
+.planItem input:checked+span{text-decoration:line-through;color:#856d5c}
+.planItem form{margin:2px 0}
+.planItem>button{font-size:14px;padding-inline:5px}
+.planItem>button:hover{background:#f8e7d6}
+.planItem .confirmRemove{background:#ffd4c8}
+.planNote,.planEmpty{display:block;margin-top:9px;overflow-wrap:anywhere}
+.planNote{text-align:center;margin-top:14px}
+@media(max-width:460px){
+  #planPreview{flex-wrap:wrap}
+  #planPreview strong{order:4;width:100%;padding-left:31px}
+  .planDays{gap:3px}
+  .planDays button{border-radius:11px;font-size:12px}
+  .planNav b{font-size:16px}
+  .planToolbar{gap:4px}
+  #planDate{max-width:135px}
+  .planToolbar button{padding:4px}
+  #planContent section{padding:10px 8px}
+}

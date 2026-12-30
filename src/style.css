@@ -89,6 +89,12 @@ h1,h2,h3{margin:0}
 .bubble small{display:block;line-height:1.3;font-size:11px;color:#78523b}
 .bubble em{width:7px;height:7px}
 .saying{position:absolute;bottom:calc(100% + 7px);width:max-content;max-width:205px;left:50%;transform:translateX(-50%);white-space:normal;overflow-wrap:anywhere;padding:7px 12px}
+.typing{position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);display:flex;gap:4px;align-items:center;background:#fff9ee;border:1.8px solid #875843;border-radius:17px;padding:8px 9px;box-shadow:0 2px 0 #855d4b36;pointer-events:none}
+.typing:after{content:'';position:absolute;bottom:-5px;left:11px;background:inherit;border-bottom:inherit;border-right:inherit;width:6px;height:6px;transform:rotate(45deg)}
+.typing i{width:6px;height:6px;border-radius:50%;background:#b55965;animation:chatBounce 1s ease-in-out infinite}
+.typing i:nth-child(2){animation-delay:.13s}.typing i:nth-child(3){animation-delay:.26s}
+.saying~.typing{left:calc(100% + 6px);bottom:0;transform:none}
+@keyframes chatBounce{0%,60%,100%{transform:translateY(1px);opacity:.6}30%{transform:translateY(-3px);opacity:1}}
 .seat-hint{position:absolute;background:var(--mint);font-size:12px}
 .effect{position:absolute;top:0;left:50%;pointer-events:none}
 .effect span{position:absolute;font-size:29px;color:#ff5d7b;opacity:0;-webkit-text-stroke:1px #99434e;animation:love 1.8s calc(.18s * var(--n)) ease-out}
@@ -127,6 +133,10 @@ button.selected,.choices button.selected,.places button.selected,.pieces button.
 .places button:nth-child(even):not(.selected){background:#e1f0d9}
 .places button:nth-child(3):not(.selected),.places button:nth-child(6):not(.selected){background:#fce4dc}
 .emoteGrid{grid-template-columns:repeat(3,1fr);margin-top:14px}.emoteGrid b{font-size:30px;color:#ee7e86}
+.emoteGrid button{padding:9px 3px;gap:2px}
+.emoteGrid button:nth-child(-n+5){background:#ffe5df}
+.emoteGrid button:nth-child(n+6):nth-child(-n+9){background:#e2f2df}
+@media(max-height:600px){.emoteGrid{gap:6px}.emoteGrid button{font-size:14px;padding:4px 2px}.emoteGrid b{font-size:23px}}
 #chatPanel{position:absolute;bottom:18px;left:18px;width:min(350px,calc(100% - 36px));padding:17px;z-index:3}
 #chatPanel header{margin-bottom:5px}
 #messages{display:flex;flex-direction:column;gap:12px;height:min(44dvh,395px);padding:10px 6px 15px;overflow-y:auto;user-select:text}
@@ -221,4 +231,5 @@ button.selected,.choices button.selected,.places button.selected,.pieces button.
   #panel{padding:13px}.btn{padding-inline:6px}
 }
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.typing i,.effect span{animation:none}.effect span{opacity:1;transform:translate(-50%,-40px)}.effect span:not(:first-child){display:none}}
 

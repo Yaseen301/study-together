@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
-  object, clean, fail, appearance, profileFields, bucket, calendar, statistics,
+  joinGarden, focusSQL, object, clean, fail, appearance, profileFields, bucket, calendar, statistics,
   bindActions, broadcast, finishSession, deadline,
 } from '../engine.js'
 
@@ -34,13 +34,17 @@ export default {
 }
 
 function storage(sql){
-  sql.exec(`CREATE TABLE IF NOT EXISTS people(profile TEXT PRIMARY KEY, info TEXT NOT NULL);
+  sql.exec(`CREATE TABLE IF NOT EXISTS extras(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS people(profile TEXT PRIMARY KEY, info TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY,profile TEXT NOT NULL,subject TEXT NOT NULL,
       started INTEGER NOT NULL,ended INTEGER NOT NULL,seconds INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS history ON sessions(profile,started DESC);
     CREATE TABLE IF NOT EXISTS chat(seq INTEGER PRIMARY KEY, msg TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS library_spots(code TEXT PRIMARY KEY, seat TEXT)`)
   return {
+    read:key=>JSON.parse(sql.exec('SELECT value FROM extras WHERE key=?',key).toArray()[0]?.value??'null'),
+    write:(key,value)=>sql.exec('INSERT OR REPLACE INTO extras(key,value) VALUES(?,?)',key,JSON.stringify(value)),
+    focus:(profile,start,end,skip)=>sql.exec(focusSQL,end,start,profile,skip,start,end).one().ms,
     spot:code=>sql.exec('SELECT seat FROM library_spots WHERE code=?',code).toArray()[0]?.seat??null,
     saveSpot:(code,seat)=>sql.exec('INSERT OR REPLACE INTO library_spots(code,seat) VALUES(?,?)',code,seat),
     passport:profile=>JSON.parse(sql.exec('SELECT info FROM people WHERE profile=?',profile).toArray()[0]?.info||'null'),
@@ -73,8 +77,8 @@ function dates(tz){
 function attach(m){
   // This attachment survives hibernation. Keep study logs, goals, chat and
   // outfits out of the 2 KiB attachment, restoring them from SQLite instead.
-  const {id,zone,x,z,yaw,seat,mode,voice,study}=m.player
-  m.ws.serializeAttachment({id,zone,x,z,yaw,seat,mode,voice,profile:m.profile,tz:m.tz,
+  const {id,zone,x,z,yaw,seat,mode,voice,muted,study}=m.player
+  m.ws.serializeAttachment({id,zone,x,z,yaw,seat,mode,voice,muted,profile:m.profile,tz:m.tz,
     active:m.active,tool:study?.tool,date:m.date})
 }
 
@@ -99,7 +103,10 @@ export class StudyRoom extends DurableObject {
       // already reflect today, but the connected browsers still show yesterday.
       if(Number.isInteger(date))m.date=date
     }
-    if(this.room.members.size)this.room.messages=this.store.messages()
+    if(this.room.members.size){
+      this.room.messages=this.store.messages()
+      this.room.garden.refresh(true)
+    }
   }
 
   fetch(){
@@ -115,6 +122,7 @@ export class StudyRoom extends DurableObject {
     player.stats=this.store.stats(m,Date.now())
     this.clients.set(ws,m)
     this.room.members.set(player.id,m)
+    joinGarden(m,this.store,Date.now)
     const on=(event,handle,burst=10,rate=4)=>m.events.set(event,{handle,take:bucket(burst,rate)})
     bindActions(on,()=>m,{
       store:this.store,now:Date.now,remember:this.store.remember,
@@ -134,7 +142,9 @@ export class StudyRoom extends DurableObject {
     if(this.clients.has(ws)||ws.readyState!==1)return fail('Already connected.')
     const previous=[...this.clients.values()].find(m=>m.profile===profile)
     if(!previous&&this.room.members.size>=8)return fail('There are already eight friends here.')
-    const tz=clean(data.tz,80)||'UTC',saved=this.store.passport(profile)
+    let tz=clean(data.tz,80)||'UTC'
+    try{calendar(tz)}catch{tz='UTC'}
+    const saved=this.store.passport(profile)
     const name=clean(data.name,24),look=appearance(data.look),fields=profileFields(data)
     if(!name||!look||!fields)return fail('Check your name, outfit and goal.')
     if(previous){
@@ -160,8 +170,9 @@ export class StudyRoom extends DurableObject {
     if(!saved)this.store.remember(m)
     attach(m)
     broadcast(this.room,'player',player,m.socket)
+    this.room.garden.refresh(true)
     this.schedule()
-    return {code:this.room.code,id:player.id,hostId:host?.id,now:Date.now(),messages:this.room.messages,spot:this.room.spot,
+    return {garden:this.room.garden.snapshot(),code:this.room.code,id:player.id,hostId:host?.id,now:Date.now(),messages:this.room.messages,spot:this.room.spot,
       players:[...this.clients.values()].map(v=>v.player)}
   }
 
@@ -182,7 +193,7 @@ export class StudyRoom extends DurableObject {
         if(event==='move')attach(m)
         if(event==='chat')this.store.message(this.room.messages.at(-1))
         if(event==='study')this.store.setDuration(m.active,m.player.study.seconds)
-        if(['study','place','stop'].includes(event))this.schedule()
+        if(['study','place','stop','goal'].includes(event))this.schedule()
       }
       reply(result)
     }catch{
@@ -192,7 +203,7 @@ export class StudyRoom extends DurableObject {
 
   schedule(){
     const now=Date.now()
-    let at=Infinity
+    let at=this.clients.size?this.room.garden.next:Infinity
     for(const m of this.clients.values()){
       // No per-frame writes or always-on timer. While studying we checkpoint
       // at most once a minute, and close a timer exactly at its deadline.
@@ -212,6 +223,7 @@ export class StudyRoom extends DurableObject {
   alarm(){
     this.next=null
     const now=Date.now()
+    this.room.garden?.refresh()
     for(const m of this.clients.values()){
       if(now>=deadline(m.player)){
         finishSession(m,now,this.store)
@@ -231,13 +243,18 @@ export class StudyRoom extends DurableObject {
     const m=this.clients.get(ws)
     if(!m)return
     finishSession(m,Date.now(),this.store)
+    this.room.garden.release(m)
     this.clients.delete(ws)
     this.room.members.delete(m.player.id)
     ws.serializeAttachment(null)
     if(!this.room.members.size){
+      this.room.garden.halt()
       this.room.messages=[]
       this.store.empty()
-    }else broadcast(this.room,'left',{id:m.player.id})
+    }else {
+      broadcast(this.room,'left',{id:m.player.id})
+      this.room.garden.refresh(true)
+    }
     this.schedule()
   }
   webSocketClose(ws,code,reason){

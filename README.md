@@ -19,13 +19,24 @@ A cozy 3D world where up to eight friends can sit side by side, study, chat and 
 
 - Share a room with up to eight friends, find each other with **Meet**, and save a favorite pair of library seats.
 - Take notes or work on a laptop with a stopwatch, countdown, or Pomodoro. See study status and elapsed time above each avatar.
+- Check off [Grade 12 learning outcomes](docs/LEARNING.md) and compare progress. The 54 starter outcomes are provisional, based on older Egyptian STEM documents. Add language units and required Inventory separately.
+- Set a [shared daily goal](docs/GARDEN.md), earn plants and furniture, and carry the pieces together in **Map → Our Garden**. Your room remembers the layout.
 - Track subjects, daily and weekly study time, streaks, and focus stars in a passport.
+- Plan daily and weekly tasks in **Passport → To-do lists**. Pick a date or move between weeks. Your friends can see your plans update live in the room. Only you can change them.
 - Customize bears, cats, a panda, or a bunny with hats, glasses, outfits, scarves, and colors. Take a passport photo in the studio.
 - Talk over text or optional voice, send hearts and hugs, or use **Do Not Disturb** to study quietly.
 
 | Studying together | Wardrobe |
 | --- | --- |
 | ![Two animals at a table with study timers](docs/studying.jpg) | ![Ten animal choices and tabs for hats, glasses, outfits and scarves](docs/wardrobe.jpg) |
+
+| [Study goals and shared building](docs/GARDEN.md) | [The provisional LO checklist](docs/LEARNING.md) |
+| --- | --- |
+| ![Two friends carrying a potted tree together](docs/carry.png) | ![Two players comparing independently saved progress](docs/learning.png) |
+
+| Daily and weekly to-do lists | A kiss in Honey Café |
+| --- | --- |
+| ![A passport planner with a date picker, daily checklist and weekly tasks](docs/planner.png) | ![Two bears sharing a kiss under a shower of hearts](docs/kiss.png) |
 
 ## Your study date at AUC
 
@@ -93,7 +104,7 @@ On Windows PowerShell use `npm.cmd` if needed. Visit [localhost on port 3001](ht
 
 **On the same Wi-Fi**, use the [manual server and room code](docs/HOSTING.md#play-on-the-same-wi-fi-without-cloudflare). For a reusable private link from different cities, use the [Windows launcher with Tailscale Serve](docs/HOSTING.md#host-from-your-pc-without-cloudflare).
 
-**Voice is opt-in.** Each participant turns on the microphone in the upper right and allows access. Use localhost or HTTPS. A plain HTTP Wi-Fi address works for chat and multiplayer, but browsers typically disable microphone access there. Audio travels peer to peer. Restrictive networks may need a TURN relay, which this project does not include.
+**Voice is opt-in.** Open the mic on both devices, tap **Join voice**, allow access, and speak to check each input meter. Use HTTPS or localhost. See [voice troubleshooting and optional TURN](docs/VOICE.md) for device selection, reconnects and networks that block direct audio. Bring your own relay credentials if needed.
 
 ## Make yourself at home
 
@@ -107,7 +118,9 @@ On Windows PowerShell use `npm.cmd` if needed. Visit [localhost on port 3001](ht
 | Sit together | Click a chair or plaza bench, use the chair button, or press **E**. The study menu lists named seats and says who is sitting beside each one. The friends button shows everyone's locations and seats. |
 | Focus | Press **Space** or **Study**. Add a subject, choose notebook or laptop and pick a stopwatch, countdown timer or Pomodoro. Select Focus for normal chat, or Do Not Disturb to leave voice and suppress interruptions. Settings also lets you change availability. |
 | Finish | Click the live clock or **Finish** and end the session. Take the suggested break, start another round or walk around. Pomodoro lets you choose separate focus and break lengths. The next round starts when you are ready. |
-| Chat and emote | Press **Enter** for chat or **G** for hearts, waves, hugs and dances. Open chat manually to read messages during Do Not Disturb. The heart button lets you choose a partner for shared emotes. |
+| Plan together | Open your passport and tap **To-do lists**. Select a day for daily tasks or use **All week** for flexible tasks. Use the arrows, date picker or **Today**. Tap a friend's name to view their lists. Weeks start on Monday in the owner's local calendar. Each week holds up to 80 tasks. |
+| Chat | Press **Enter**. Animated dots appear above your character as you type. Draft text stays on your device. Do Not Disturb hides others’ typing indicators and alerts. You can still open chat. |
+| Emote | Press **G** or tap the hearts. Try a kiss, snuggle, blush, high five, twirl or giggle. Pick a nearby friend for paired gestures. Sit down or stand farther apart to blow a kiss. |
 | View progress | Click a character or a name to see their goal, daily and weekly totals, streak, current activity and recent subjects. Flip the passport for the weekly chart, join date, stars and level. |
 | Study solo | Maple, a virtual study buddy, writes in a notebook in the café until someone joins. Toggle visits in Settings. |
 
